@@ -24,6 +24,7 @@
 
 #include "codec/ffmpeg_video_encoder.hpp"
 #include "core/clock.hpp"
+#include "platform/windows/dxgi_cursor_compositor.hpp"
 
 namespace llgss::platform::win_cap {
 namespace {
@@ -164,20 +165,209 @@ struct DxgiVideoCapture::Impl {
     UINT staging_width = 0;
     UINT staging_height = 0;
     DXGI_FORMAT staging_format = DXGI_FORMAT_UNKNOWN;
+    UINT adapter_vendor_id = 0;
 
-    void ReleaseDuplication() noexcept { duplication.Reset(); }
+    // Hardware cursor tracking & desktop frame caches (for mouse-only DXGI updates).
+    CursorState cursor{};
+    std::vector<uint8_t> pointer_shape_scratch;
+
+    ComPtr<ID3D11Texture2D> cached_desktop_tex;
+    UINT cached_desktop_w = 0;
+    UINT cached_desktop_h = 0;
+    DXGI_FORMAT cached_desktop_format = DXGI_FORMAT_UNKNOWN;
+
+    ComPtr<ID3D11Texture2D> cursor_stage_tex;
+    UINT cursor_stage_w = 0;
+    UINT cursor_stage_h = 0;
+
+    std::vector<uint8_t> cached_bgra;
+    std::vector<uint8_t> composited_bgra;
+    UINT cached_bgra_w = 0;
+    UINT cached_bgra_h = 0;
+    bool has_cached_desktop_bgra = false;
+
+    void ResetFrameCaches() noexcept {
+        cursor.Clear();
+        cached_desktop_tex.Reset();
+        cached_desktop_w = 0;
+        cached_desktop_h = 0;
+        cached_desktop_format = DXGI_FORMAT_UNKNOWN;
+        cached_bgra.clear();
+        composited_bgra.clear();
+        cached_bgra_w = 0;
+        cached_bgra_h = 0;
+        has_cached_desktop_bgra = false;
+    }
+
+    void ReleaseDuplication() noexcept {
+        duplication.Reset();
+        ResetFrameCaches();
+    }
 
     void ReleaseAll() noexcept {
+        ResetFrameCaches();
+        cursor_stage_tex.Reset();
+        cursor_stage_w = 0;
+        cursor_stage_h = 0;
         staging_texture.Reset();
         staging_width = 0;
         staging_height = 0;
         staging_format = DXGI_FORMAT_UNKNOWN;
+        adapter_vendor_id = 0;
         duplication.Reset();
         context.Reset();
         device.Reset();
         output1.Reset();
         adapter.Reset();
         factory.Reset();
+    }
+
+    void UpdateCursorState(const DXGI_OUTDUPL_FRAME_INFO& info) {
+        if (info.LastMouseUpdateTime.QuadPart != 0) {
+            cursor.visible = (info.PointerPosition.Visible != FALSE);
+            cursor.x = static_cast<int32_t>(info.PointerPosition.Position.x);
+            cursor.y = static_cast<int32_t>(info.PointerPosition.Position.y);
+        }
+        if (info.PointerShapeBufferSize > 0 && duplication) {
+            UINT buf_size = info.PointerShapeBufferSize;
+            pointer_shape_scratch.resize(buf_size);
+            UINT required_size = 0;
+            DXGI_OUTDUPL_POINTER_SHAPE_INFO shape_info{};
+            HRESULT hr = duplication->GetFramePointerShape(
+                buf_size, pointer_shape_scratch.data(), &required_size, &shape_info);
+            if (hr == DXGI_ERROR_MORE_DATA && required_size > buf_size) {
+                buf_size = required_size;
+                pointer_shape_scratch.resize(buf_size);
+                hr = duplication->GetFramePointerShape(
+                    buf_size, pointer_shape_scratch.data(), &required_size, &shape_info);
+            }
+            if (SUCCEEDED(hr) && required_size > 0 && required_size <= pointer_shape_scratch.size()) {
+                cursor.shape_type = static_cast<uint32_t>(shape_info.Type);
+                cursor.width = static_cast<uint32_t>(shape_info.Width);
+                cursor.height = static_cast<uint32_t>(shape_info.Height);
+                cursor.pitch = static_cast<uint32_t>(shape_info.Pitch);
+                cursor.shape_bytes.assign(
+                    pointer_shape_scratch.begin(),
+                    pointer_shape_scratch.begin() + static_cast<std::ptrdiff_t>(required_size));
+            }
+        }
+    }
+
+    bool EnsureCachedDesktopTexture(UINT width, UINT height, DXGI_FORMAT format,
+                                    const D3D11_TEXTURE2D_DESC& src_desc) {
+        if (cached_desktop_tex && cached_desktop_w == width && cached_desktop_h == height &&
+            cached_desktop_format == format) {
+            return true;
+        }
+        cached_desktop_tex.Reset();
+        D3D11_TEXTURE2D_DESC desc = src_desc;
+        desc.Width = width;
+        desc.Height = height;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = 0;
+        desc.CPUAccessFlags = 0;
+        desc.MiscFlags = 0;
+        if (FAILED(device->CreateTexture2D(&desc, nullptr, &cached_desktop_tex)) ||
+            !cached_desktop_tex) {
+            cached_desktop_w = 0;
+            cached_desktop_h = 0;
+            cached_desktop_format = DXGI_FORMAT_UNKNOWN;
+            return false;
+        }
+        cached_desktop_w = width;
+        cached_desktop_h = height;
+        cached_desktop_format = format;
+        return true;
+    }
+
+    bool EnsureCursorStageTexture(UINT min_w, UINT min_h) {
+        if (cursor_stage_tex && cursor_stage_w >= min_w && cursor_stage_h >= min_h) {
+            return true;
+        }
+        cursor_stage_tex.Reset();
+        const UINT alloc_w = std::max<UINT>(128U, min_w);
+        const UINT alloc_h = std::max<UINT>(128U, min_h);
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = alloc_w;
+        desc.Height = alloc_h;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.BindFlags = 0;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ | D3D11_CPU_ACCESS_WRITE;
+        desc.MiscFlags = 0;
+        if (FAILED(device->CreateTexture2D(&desc, nullptr, &cursor_stage_tex)) ||
+            !cursor_stage_tex) {
+            cursor_stage_w = 0;
+            cursor_stage_h = 0;
+            return false;
+        }
+        cursor_stage_w = alloc_w;
+        cursor_stage_h = alloc_h;
+        return true;
+    }
+
+    void CompositeCursorOnGpuTexture(ID3D11Texture2D* owned_tex,
+                                     UINT frame_w,
+                                     UINT frame_h,
+                                     DXGI_FORMAT format) {
+        if (format != DXGI_FORMAT_B8G8R8A8_UNORM || owned_tex == nullptr) {
+            return;
+        }
+        const CursorRect rect = ComputeClippedCursorRect(cursor, frame_w, frame_h);
+        if (rect.empty()) {
+            return;
+        }
+        const UINT rw = rect.width();
+        const UINT rh = rect.height();
+        if (!EnsureCursorStageTexture(rw, rh)) {
+            return;
+        }
+
+        D3D11_BOX src_box{};
+        src_box.left = static_cast<UINT>(rect.left);
+        src_box.top = static_cast<UINT>(rect.top);
+        src_box.front = 0;
+        src_box.right = static_cast<UINT>(rect.right);
+        src_box.bottom = static_cast<UINT>(rect.bottom);
+        src_box.back = 1;
+        context->CopySubresourceRegion(
+            cursor_stage_tex.Get(), 0, 0, 0, 0, owned_tex, 0, &src_box);
+
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        if (FAILED(context->Map(cursor_stage_tex.Get(), 0, D3D11_MAP_READ_WRITE, 0, &mapped))) {
+            return;
+        }
+        const bool modified = CompositeCursorOnBgra(cursor,
+                                                    static_cast<uint8_t*>(mapped.pData),
+                                                    rw,
+                                                    rh,
+                                                    mapped.RowPitch,
+                                                    rect.left,
+                                                    rect.top);
+        context->Unmap(cursor_stage_tex.Get(), 0);
+        if (modified) {
+            D3D11_BOX stage_box{};
+            stage_box.left = 0;
+            stage_box.top = 0;
+            stage_box.front = 0;
+            stage_box.right = rw;
+            stage_box.bottom = rh;
+            stage_box.back = 1;
+            context->CopySubresourceRegion(owned_tex,
+                                           0,
+                                           static_cast<UINT>(rect.left),
+                                           static_cast<UINT>(rect.top),
+                                           0,
+                                           cursor_stage_tex.Get(),
+                                           0,
+                                           &stage_box);
+        }
     }
 
     bool EnumerateAndSelect(const std::string& requested_id,
@@ -259,6 +449,12 @@ struct DxgiVideoCapture::Impl {
         if (FAILED(hr) || !chosen_output1) {
             error_out = FormatHr("QueryInterface(IDXGIOutput1)", hr);
             return false;
+        }
+
+        DXGI_ADAPTER_DESC1 adapter_desc{};
+        adapter_vendor_id = 0;
+        if (SUCCEEDED(chosen_adapter->GetDesc1(&adapter_desc))) {
+            adapter_vendor_id = adapter_desc.VendorId;
         }
 
         adapter = std::move(chosen_adapter);
@@ -522,33 +718,79 @@ bool DxgiVideoCapture::AcquireFrame(core::GpuFrame& out_frame, uint32_t timeout_
     // never stalls while downstream threads encode or queue the copied texture.
     DuplicationFrameGuard frame_guard(impl_->duplication.Get());
 
-    if (frame_info.LastPresentTime.QuadPart == 0 && !desktop_resource) {
+    const bool desktop_updated =
+        (frame_info.LastPresentTime.QuadPart != 0 && desktop_resource != nullptr);
+    const bool mouse_updated =
+        (frame_info.LastMouseUpdateTime.QuadPart != 0 || frame_info.PointerShapeBufferSize > 0);
+
+    // Always pull hardware cursor position/shape before checking desktop_updated so
+    // cursor-only frames and initial frame shapes are never lost.
+    impl_->UpdateCursorState(frame_info);
+
+    if (!desktop_updated && !mouse_updated) {
         return false;
     }
 
     const uint64_t work_t0 = core::NowUs();
+    const bool use_cpu = cpu_fallback_.load(std::memory_order_acquire);
 
     ComPtr<ID3D11Texture2D> src_tex;
-    const HRESULT qi_hr = desktop_resource.As(&src_tex);
-    if (FAILED(qi_hr) || !src_tex) {
-        std::lock_guard<std::mutex> lock(error_mutex_);
-        last_error_ = FormatHr("QueryInterface(ID3D11Texture2D)", qi_hr);
-        return false;
-    }
-
     D3D11_TEXTURE2D_DESC src_desc{};
-    src_tex->GetDesc(&src_desc);
-    const uint32_t frame_w = AlignEvenDimension(src_desc.Width);
-    const uint32_t frame_h = AlignEvenDimension(src_desc.Height);
-    if (!HasValidDisplayDimensions(frame_w, frame_h)) {
-        return false;
+    uint32_t frame_w = 0;
+    uint32_t frame_h = 0;
+
+    if (desktop_updated) {
+        const HRESULT qi_hr = desktop_resource.As(&src_tex);
+        if (FAILED(qi_hr) || !src_tex) {
+            std::lock_guard<std::mutex> lock(error_mutex_);
+            last_error_ = FormatHr("QueryInterface(ID3D11Texture2D)", qi_hr);
+            return false;
+        }
+        src_tex->GetDesc(&src_desc);
+        frame_w = AlignEvenDimension(src_desc.Width);
+        frame_h = AlignEvenDimension(src_desc.Height);
+        if (!HasValidDisplayDimensions(frame_w, frame_h)) {
+            return false;
+        }
+    } else {
+        if (use_cpu) {
+            if (!impl_->has_cached_desktop_bgra) {
+                return false;
+            }
+            frame_w = impl_->cached_bgra_w;
+            frame_h = impl_->cached_bgra_h;
+            src_desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        } else {
+            if (!impl_->cached_desktop_tex) {
+                return false;
+            }
+            impl_->cached_desktop_tex->GetDesc(&src_desc);
+            frame_w = impl_->cached_desktop_w;
+            frame_h = impl_->cached_desktop_h;
+        }
     }
 
-    const bool use_cpu = cpu_fallback_.load(std::memory_order_acquire);
     const uint64_t pts_us = core::NowUs();
     const uint64_t frame_id = frame_id_counter_.fetch_add(1, std::memory_order_relaxed) + 1ULL;
 
     if (!use_cpu) {
+        if (desktop_updated) {
+            if (!impl_->EnsureCachedDesktopTexture(frame_w, frame_h, src_desc.Format, src_desc)) {
+                std::lock_guard<std::mutex> lock(error_mutex_);
+                last_error_ = "CreateTexture2D(cached_desktop) failed";
+                return false;
+            }
+            D3D11_BOX src_box{};
+            src_box.left = 0;
+            src_box.top = 0;
+            src_box.front = 0;
+            src_box.right = frame_w;
+            src_box.bottom = frame_h;
+            src_box.back = 1;
+            impl_->context->CopySubresourceRegion(
+                impl_->cached_desktop_tex.Get(), 0, 0, 0, 0, src_tex.Get(), 0, &src_box);
+        }
+
         D3D11_TEXTURE2D_DESC copy_desc = src_desc;
         copy_desc.Width = frame_w;
         copy_desc.Height = frame_h;
@@ -572,14 +814,8 @@ bool DxgiVideoCapture::AcquireFrame(core::GpuFrame& out_frame, uint32_t timeout_
             return false;
         }
 
-        D3D11_BOX box{};
-        box.left = 0;
-        box.top = 0;
-        box.front = 0;
-        box.right = frame_w;
-        box.bottom = frame_h;
-        box.back = 1;
-        impl_->context->CopySubresourceRegion(owned_tex.Get(), 0, 0, 0, 0, src_tex.Get(), 0, &box);
+        impl_->context->CopyResource(owned_tex.Get(), impl_->cached_desktop_tex.Get());
+        impl_->CompositeCursorOnGpuTexture(owned_tex.Get(), frame_w, frame_h, src_desc.Format);
 
         auto* info = new codec::D3D11FrameInfo{};
         info->texture = owned_tex.Detach();
@@ -588,6 +824,7 @@ bool DxgiVideoCapture::AcquireFrame(core::GpuFrame& out_frame, uint32_t timeout_
         info->device_context = impl_->context.Get();
         impl_->context->AddRef();
         info->array_slice = 0;
+        info->adapter_vendor_id = impl_->adapter_vendor_id;
         info->surface_format = (src_desc.Format == DXGI_FORMAT_NV12)
                                    ? codec::D3D11SurfaceFormat::kNv12
                                    : codec::D3D11SurfaceFormat::kBgra8;
@@ -607,29 +844,31 @@ bool DxgiVideoCapture::AcquireFrame(core::GpuFrame& out_frame, uint32_t timeout_
 
         zero_copy_frames_.fetch_add(1, std::memory_order_relaxed);
     } else {
-        std::string stage_err;
-        if (!impl_->EnsureStagingTexture(src_desc.Width, src_desc.Height, src_desc.Format, stage_err)) {
-            std::lock_guard<std::mutex> lock(error_mutex_);
-            last_error_ = stage_err;
-            return false;
-        }
-        impl_->context->CopyResource(impl_->staging_texture.Get(), src_tex.Get());
-
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        const HRESULT map_hr = impl_->context->Map(
-            impl_->staging_texture.Get(), 0, D3D11_MAP_READ, 0, &mapped);
-        if (FAILED(map_hr)) {
-            std::lock_guard<std::mutex> lock(error_mutex_);
-            last_error_ = FormatHr("ID3D11DeviceContext::Map", map_hr);
-            return false;
-        }
-        MappedSubresourceGuard unmap_guard(impl_->context.Get(), impl_->staging_texture.Get(), 0);
-
         const std::size_t nv12_size =
             static_cast<std::size_t>(frame_w) * static_cast<std::size_t>(frame_h) * 3U / 2U;
         auto* nv12_buf = new uint8_t[nv12_size];
 
-        if (src_desc.Format == DXGI_FORMAT_NV12) {
+        if (desktop_updated && src_desc.Format == DXGI_FORMAT_NV12) {
+            std::string stage_err;
+            if (!impl_->EnsureStagingTexture(
+                    src_desc.Width, src_desc.Height, src_desc.Format, stage_err)) {
+                delete[] nv12_buf;
+                std::lock_guard<std::mutex> lock(error_mutex_);
+                last_error_ = stage_err;
+                return false;
+            }
+            impl_->context->CopyResource(impl_->staging_texture.Get(), src_tex.Get());
+
+            D3D11_MAPPED_SUBRESOURCE mapped{};
+            const HRESULT map_hr = impl_->context->Map(
+                impl_->staging_texture.Get(), 0, D3D11_MAP_READ, 0, &mapped);
+            if (FAILED(map_hr)) {
+                delete[] nv12_buf;
+                std::lock_guard<std::mutex> lock(error_mutex_);
+                last_error_ = FormatHr("ID3D11DeviceContext::Map", map_hr);
+                return false;
+            }
+            MappedSubresourceGuard unmap_guard(impl_->context.Get(), impl_->staging_texture.Get(), 0);
             const auto* src_bytes = static_cast<const uint8_t*>(mapped.pData);
             for (uint32_t y = 0; y < frame_h; ++y) {
                 std::memcpy(nv12_buf + static_cast<std::size_t>(y) * frame_w,
@@ -645,8 +884,58 @@ bool DxgiVideoCapture::AcquireFrame(core::GpuFrame& out_frame, uint32_t timeout_
                             frame_w);
             }
         } else {
-            ConvertBgraToNv12(static_cast<const uint8_t*>(mapped.pData),
-                              mapped.RowPitch,
+            const std::size_t row_bytes = static_cast<std::size_t>(frame_w) * 4U;
+            const std::size_t bgra_size = row_bytes * static_cast<std::size_t>(frame_h);
+
+            if (desktop_updated) {
+                std::string stage_err;
+                if (!impl_->EnsureStagingTexture(
+                        src_desc.Width, src_desc.Height, src_desc.Format, stage_err)) {
+                    delete[] nv12_buf;
+                    std::lock_guard<std::mutex> lock(error_mutex_);
+                    last_error_ = stage_err;
+                    return false;
+                }
+                impl_->context->CopyResource(impl_->staging_texture.Get(), src_tex.Get());
+
+                D3D11_MAPPED_SUBRESOURCE mapped{};
+                const HRESULT map_hr = impl_->context->Map(
+                    impl_->staging_texture.Get(), 0, D3D11_MAP_READ, 0, &mapped);
+                if (FAILED(map_hr)) {
+                    delete[] nv12_buf;
+                    std::lock_guard<std::mutex> lock(error_mutex_);
+                    last_error_ = FormatHr("ID3D11DeviceContext::Map", map_hr);
+                    return false;
+                }
+                MappedSubresourceGuard unmap_guard(
+                    impl_->context.Get(), impl_->staging_texture.Get(), 0);
+
+                impl_->cached_bgra.resize(bgra_size);
+                const auto* src_bytes = static_cast<const uint8_t*>(mapped.pData);
+                for (uint32_t y = 0; y < frame_h; ++y) {
+                    std::memcpy(impl_->cached_bgra.data() + static_cast<std::size_t>(y) * row_bytes,
+                                src_bytes + static_cast<std::size_t>(y) * mapped.RowPitch,
+                                row_bytes);
+                }
+                impl_->cached_bgra_w = frame_w;
+                impl_->cached_bgra_h = frame_h;
+                impl_->has_cached_desktop_bgra = true;
+            }
+
+            if (!impl_->has_cached_desktop_bgra) {
+                delete[] nv12_buf;
+                return false;
+            }
+
+            // Composite cursor onto a scratch copy so cursor trails never bake into cached_bgra.
+            impl_->composited_bgra = impl_->cached_bgra;
+            (void)CompositeCursorOnBgra(impl_->cursor,
+                                        impl_->composited_bgra.data(),
+                                        frame_w,
+                                        frame_h,
+                                        static_cast<uint32_t>(row_bytes));
+            ConvertBgraToNv12(impl_->composited_bgra.data(),
+                              static_cast<uint32_t>(row_bytes),
                               frame_w,
                               frame_h,
                               nv12_buf);

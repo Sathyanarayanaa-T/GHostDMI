@@ -73,7 +73,8 @@ TEST(TelemetryTest, SerializesAllRequiredHldKeysAndEscapesStrings) {
         EXPECT_NE(json.find("\"" + key + "\":"), std::string::npos) << "Missing key: " << key;
     }
 
-    EXPECT_NE(json.find(R"("active_encoder":"h264\"quoted\\path\n")"), std::string::npos);
+    const std::string expected_encoder = R"("active_encoder":"h264\"quoted\\path\n")";
+    EXPECT_NE(json.find(expected_encoder), std::string::npos);
     EXPECT_NE(json.find(R"("rtcp_rtt_ms":0.000)"), std::string::npos);
     EXPECT_NE(json.find(R"("rtcp_packet_loss_pct":0.000)"), std::string::npos);
     EXPECT_EQ(json.find("nan"), std::string::npos);

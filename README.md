@@ -329,6 +329,9 @@ python3 tests/e2e/benchmark_latency.py \
 ## Troubleshooting & Notes
 
 - **LG webOS shows `profile-level-id=64001f` in logs/HUD:** Expected under `level-asymmetry-allowed=1`. The TV advertises `64001f` (High L3.1) as its send cap while `h264_nvenc`/`libx264` continues encoding `64002a` (High L4.2) 1080p60 cleanly.
+- **Windows dual-GPU laptop (e.g. AMD/Intel iGPU display + NVIDIA dGPU):** `FFmpegVideoEncoder` automatically rejects mismatched D3D11 adapters by PCI vendor ID before invoking `AV_HWDEVICE_TYPE_D3D11VA` and switches cleanly to CPU NV12 staging (`--force-shm` forces CPU staging from frame 1).
+- **Windows non-RFC1918 LAN/hotspot IP rejected:** By default `--lan-only` allows only loopback and RFC1918 ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`). If your network assigns another private/campus range, pass `--allow-non-lan --bind <your-ip>`.
+- **Windows cursor tracking:** `DxgiVideoCapture` tracks `PointerPosition` + `GetFramePointerShape` (`COLOR`, `MASKED_COLOR`, `MONOCHROME`) and handles mouse-only updates over static desktops on both zero-copy D3D11 and CPU staging paths.
 - **Black screen or `0 fps` on Wayland:** Run with `[llgss][pw-video]` terminal logs visible to inspect the negotiated format, modifier, and buffer state. Make sure you shared an active monitor/window in the portal prompt and are running the latest build (supports `0/1` variable/damage-driven Wayland framerates).
 - **DMA-BUF vs SHM on NVIDIA:** Direct `AV_PIX_FMT_DRM_PRIME` zero-copy import targets `h264_vaapi` (AMD/Intel/Mesa). On proprietary NVIDIA (`h264_nvenc`) or software (`libx264`), LLGSS automatically falls back to `MemFd`/SHM → `NV12` without hard-linking `libcuda`.
 - **High latency on Wi-Fi:** Try lowering bitrate (e.g. `--bitrate-kbps 10000`) and check the `jb XXms` jitter-buffer readout in the browser HUD (`m` key).

@@ -141,6 +141,23 @@ VideoEncoderBackend BackendFromCodecName(std::string_view name) noexcept {
     return VideoEncoderBackend::kAuto;
 }
 
+bool IsD3D11VendorCompatibleWithBackend(uint32_t adapter_vendor_id,
+                                        VideoEncoderBackend backend) noexcept {
+    switch (backend) {
+    case VideoEncoderBackend::kNvenc:
+        return adapter_vendor_id == 0U || adapter_vendor_id == kPciVendorIdNvidia;
+    case VideoEncoderBackend::kAmf:
+        return adapter_vendor_id == 0U || adapter_vendor_id == kPciVendorIdAmd;
+    case VideoEncoderBackend::kQsv:
+        return adapter_vendor_id == 0U || adapter_vendor_id == kPciVendorIdIntel;
+    case VideoEncoderBackend::kAuto:
+    case VideoEncoderBackend::kVaapi:
+    case VideoEncoderBackend::kLibx264:
+        return false;
+    }
+    return false;
+}
+
 bool IsHardwareBackend(VideoEncoderBackend backend) noexcept {
     return backend == VideoEncoderBackend::kNvenc ||
            backend == VideoEncoderBackend::kVaapi ||

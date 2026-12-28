@@ -20,6 +20,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(MSVC)
     add_compile_options(/utf-8 /Zc:__cplusplus /permissive-)
+    add_compile_definitions(NOMINMAX)
 endif()
 
 # ------------------------------------------------------------------------------
@@ -324,6 +325,7 @@ endif()
 # Phase 6 Windows OS-agnostic helper core (built & tested on BOTH Linux & Windows)
 # ------------------------------------------------------------------------------
 add_library(llgss_platform_windows_core STATIC
+    src/platform/windows/dxgi_cursor_compositor.cpp
     src/platform/windows/dxgi_display_selector.cpp
     src/platform/windows/dxgi_recovery_state.cpp
     src/platform/windows/wasapi_resampler.cpp
@@ -516,6 +518,7 @@ if(LLGSS_BUILD_TESTS)
 
     # Phase 6 pure OS-agnostic Windows helper tests (run on both Linux and Windows).
     add_executable(llgss_windows_unit_tests
+        tests/unit/test_dxgi_cursor_compositor.cpp
         tests/unit/test_dxgi_display_selector.cpp
         tests/unit/test_dxgi_recovery_state.cpp
         tests/unit/test_wasapi_resampler.cpp

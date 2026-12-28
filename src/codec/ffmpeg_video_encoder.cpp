@@ -23,6 +23,9 @@ extern "C" {
 #define NOMINMAX
 #endif
 #include <d3d11.h>
+#include <d3d11_4.h>
+
+#include <cstdio>
 
 extern "C" {
 #include <libavutil/hwcontext_d3d11va.h>
@@ -205,48 +208,76 @@ void ReleaseD3D11TextureRef(void*, uint8_t* data) noexcept {
     }
 }
 
-void NoOpD3D11Lock(void*) {}
+void LockD3D11Context(void* lock_ctx) {
+    if (lock_ctx != nullptr) {
+        static_cast<ID3D11Multithread*>(lock_ctx)->Enter();
+    }
+}
+
+void UnlockD3D11Context(void* lock_ctx) {
+    if (lock_ctx != nullptr) {
+        static_cast<ID3D11Multithread*>(lock_ctx)->Leave();
+    }
+}
 
 bool CreateWrappedD3D11FramesContext(const D3D11FrameInfo& info,
                                      const VideoEncoderConfig& config,
                                      detail::AVBufferRefPtr& out_dev_ref,
                                      detail::AVBufferRefPtr& out_frames_ref,
+                                     void*& out_multithread_ref,
                                      std::string& error_out) {
     out_dev_ref.reset();
     out_frames_ref.reset();
+    out_multithread_ref = nullptr;
 
     if (info.device == nullptr || info.device_context == nullptr) {
         error_out = "D3D11 zero-copy import requires device and device_context pointers";
         return false;
     }
 
+    auto* device = static_cast<ID3D11Device*>(info.device);
+    auto* context = static_cast<ID3D11DeviceContext*>(info.device_context);
+
+    ID3D11Multithread* mt = nullptr;
+    if (SUCCEEDED(device->QueryInterface(__uuidof(ID3D11Multithread),
+                                         reinterpret_cast<void**>(&mt))) &&
+        mt != nullptr) {
+        mt->SetMultithreadProtected(TRUE);
+    }
+
     detail::AVBufferRefPtr dev_ref(av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_D3D11VA));
     if (!dev_ref) {
+        if (mt != nullptr) {
+            mt->Release();
+        }
         error_out = "av_hwdevice_ctx_alloc(D3D11VA) failed";
         return false;
     }
 
     auto* dev_ctx = reinterpret_cast<AVHWDeviceContext*>(dev_ref->data);
     auto* d3d_ctx = static_cast<AVD3D11VADeviceContext*>(dev_ctx->hwctx);
-    auto* device = static_cast<ID3D11Device*>(info.device);
-    auto* context = static_cast<ID3D11DeviceContext*>(info.device_context);
     device->AddRef();
     context->AddRef();
     d3d_ctx->device = device;
     d3d_ctx->device_context = context;
-    // DxgiVideoCapture enables ID3D11Multithread::SetMultithreadProtected(TRUE).
-    d3d_ctx->lock = &NoOpD3D11Lock;
-    d3d_ctx->unlock = &NoOpD3D11Lock;
-    d3d_ctx->lock_ctx = nullptr;
+    d3d_ctx->lock = &LockD3D11Context;
+    d3d_ctx->unlock = &UnlockD3D11Context;
+    d3d_ctx->lock_ctx = mt;
 
     int ret = av_hwdevice_ctx_init(dev_ref.get());
     if (ret < 0) {
+        if (mt != nullptr) {
+            mt->Release();
+        }
         error_out = "av_hwdevice_ctx_init(D3D11VA) failed: " + detail::AvErrorString(ret);
         return false;
     }
 
     detail::AVBufferRefPtr frames_ref(av_hwframe_ctx_alloc(dev_ref.get()));
     if (!frames_ref) {
+        if (mt != nullptr) {
+            mt->Release();
+        }
         error_out = "av_hwframe_ctx_alloc(D3D11) failed";
         return false;
     }
@@ -262,12 +293,16 @@ bool CreateWrappedD3D11FramesContext(const D3D11FrameInfo& info,
 
     ret = av_hwframe_ctx_init(frames_ref.get());
     if (ret < 0) {
+        if (mt != nullptr) {
+            mt->Release();
+        }
         error_out = "av_hwframe_ctx_init(D3D11) failed: " + detail::AvErrorString(ret);
         return false;
     }
 
     out_dev_ref = std::move(dev_ref);
     out_frames_ref = std::move(frames_ref);
+    out_multithread_ref = mt;
     return true;
 }
 
@@ -346,7 +381,19 @@ struct FFmpegVideoEncoder::Impl {
     detail::AVFramePtr hw_frame{};
     detail::AVPacketPtr packet{};
     void* active_d3d11_device = nullptr;
+    void* active_d3d11_multithread = nullptr;
     D3D11SurfaceFormat active_d3d11_surface_format = D3D11SurfaceFormat::kUnknown;
+
+    void ReleaseD3D11Multithread() noexcept {
+#ifdef _WIN32
+        if (active_d3d11_multithread != nullptr) {
+            static_cast<ID3D11Multithread*>(active_d3d11_multithread)->Release();
+            active_d3d11_multithread = nullptr;
+        }
+#else
+        active_d3d11_multithread = nullptr;
+#endif
+    }
 };
 
 FFmpegVideoEncoder::FFmpegVideoEncoder() : impl_(std::make_unique<Impl>()) {}
@@ -361,6 +408,7 @@ void FFmpegVideoEncoder::Shutdown() noexcept {
         impl_->hw_frame.reset();
         impl_->sw_frame.reset();
         impl_->session = {};
+        impl_->ReleaseD3D11Multithread();
         impl_->active_d3d11_device = nullptr;
         impl_->active_d3d11_surface_format = D3D11SurfaceFormat::kUnknown;
     }
@@ -555,6 +603,24 @@ bool FFmpegVideoEncoder::Encode(const core::GpuFrame& frame, core::EncodedPacket
         }
 
         const auto& info = *static_cast<const D3D11FrameInfo*>(frame.native_handle);
+        // Guard dual-GPU laptops (e.g., AMD iGPU display + NVIDIA dGPU h264_nvenc):
+        // reject mismatched D3D11 devices BEFORE touching AV_HWDEVICE_TYPE_D3D11VA so
+        // vendor driver DLLs (such as amdxx64.dll) are never called with the wrong codec.
+        if (!IsD3D11VendorCompatibleWithBackend(info.adapter_vendor_id, active_backend_)) {
+            last_d3d11_rejected_ = true;
+            last_error_ = "D3D11 adapter vendor mismatch for backend " + active_codec_name_ +
+                          " (adapter_vendor_id=0x" +
+                          [&]() {
+                              char hex[16]{};
+                              std::snprintf(hex, sizeof(hex), "%04x", info.adapter_vendor_id);
+                              return std::string(hex);
+                          }() +
+                          "); use CPU NV12 staging";
+            if (force_idr) {
+                keyframe_requested_.store(true, std::memory_order_release);
+            }
+            return false;
+        }
         const bool need_hw_reopen =
             (impl_->session.input_pix_fmt != AV_PIX_FMT_D3D11) ||
             (impl_->active_d3d11_device != info.device) ||
@@ -562,8 +628,10 @@ bool FFmpegVideoEncoder::Encode(const core::GpuFrame& frame, core::EncodedPacket
         if (need_hw_reopen) {
             detail::AVBufferRefPtr dev_ref;
             detail::AVBufferRefPtr frames_ref;
+            void* new_mt = nullptr;
             std::string hw_err;
-            if (!CreateWrappedD3D11FramesContext(info, config_, dev_ref, frames_ref, hw_err)) {
+            if (!CreateWrappedD3D11FramesContext(
+                    info, config_, dev_ref, frames_ref, new_mt, hw_err)) {
                 last_d3d11_rejected_ = true;
                 last_error_ = hw_err;
                 if (force_idr) {
@@ -573,6 +641,12 @@ bool FFmpegVideoEncoder::Encode(const core::GpuFrame& frame, core::EncodedPacket
             }
             detail::OpenedEncoderSession hw_session{};
             if (!detail::OpenEncoderSession(config_, active_params_, hw_session, hw_err, frames_ref.get())) {
+                hw_session = {};
+                frames_ref.reset();
+                dev_ref.reset();
+                if (new_mt != nullptr) {
+                    static_cast<ID3D11Multithread*>(new_mt)->Release();
+                }
                 last_d3d11_rejected_ = true;
                 last_error_ = "D3D11 zero-copy encoder open failed: " + hw_err;
                 if (force_idr) {
@@ -581,6 +655,8 @@ bool FFmpegVideoEncoder::Encode(const core::GpuFrame& frame, core::EncodedPacket
                 return false;
             }
             impl_->session = std::move(hw_session);
+            impl_->ReleaseD3D11Multithread();
+            impl_->active_d3d11_multithread = new_mt;
             impl_->active_d3d11_device = info.device;
             impl_->active_d3d11_surface_format = info.surface_format;
             first_frame_ = true;
@@ -665,6 +741,7 @@ bool FFmpegVideoEncoder::Encode(const core::GpuFrame& frame, core::EncodedPacket
                 return false;
             }
             impl_->session = std::move(nv12_session);
+            impl_->ReleaseD3D11Multithread();
             impl_->active_d3d11_device = nullptr;
             impl_->active_d3d11_surface_format = D3D11SurfaceFormat::kUnknown;
             first_frame_ = true;

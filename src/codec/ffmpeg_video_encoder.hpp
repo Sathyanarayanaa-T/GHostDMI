@@ -45,6 +45,7 @@ struct D3D11FrameInfo {
     void* device = nullptr;         // ID3D11Device*
     void* device_context = nullptr; // ID3D11DeviceContext*
     uint32_t array_slice = 0;
+    uint32_t adapter_vendor_id = 0; // DXGI_ADAPTER_DESC::VendorId (0 = unknown)
     D3D11SurfaceFormat surface_format = D3D11SurfaceFormat::kBgra8;
 };
 

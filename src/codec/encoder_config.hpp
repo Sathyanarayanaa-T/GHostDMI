@@ -46,6 +46,18 @@ constexpr EncoderPlatform CurrentEncoderPlatform() noexcept {
 /// Parses an FFmpeg encoder name into a VideoEncoderBackend.
 [[nodiscard]] VideoEncoderBackend BackendFromCodecName(std::string_view name) noexcept;
 
+/// Standard PCI vendor IDs used to guard D3D11 zero-copy handoff on dual-GPU laptops.
+inline constexpr uint32_t kPciVendorIdAmd = 0x1002U;
+inline constexpr uint32_t kPciVendorIdNvidia = 0x10DEU;
+inline constexpr uint32_t kPciVendorIdIntel = 0x8086U;
+
+/// Returns true if a D3D11 device on `adapter_vendor_id` can safely back zero-copy
+/// `AV_PIX_FMT_D3D11` encoding on `backend`. Prevents invoking mismatched vendor SDKs
+/// (e.g., passing an AMD iGPU D3D11 device into `h264_nvenc` on dual-GPU laptops).
+/// Passing `adapter_vendor_id == 0` (unknown) allows probing for hardware backends.
+[[nodiscard]] bool IsD3D11VendorCompatibleWithBackend(uint32_t adapter_vendor_id,
+                                                      VideoEncoderBackend backend) noexcept;
+
 /// Returns true for GPU hardware-accelerated backends (false for kAuto and kLibx264).
 [[nodiscard]] bool IsHardwareBackend(VideoEncoderBackend backend) noexcept;
 
@@ -94,8 +106,8 @@ struct BuiltEncoderParams {
     int64_t rc_min_rate_bps = 0;
     int rc_buffer_size_bits = 0;
     int max_b_frames = 0;
-    int gop_size = std::numeric_limits<int>::max();
-    int keyint_min = std::numeric_limits<int>::max();
+    int gop_size = (std::numeric_limits<int>::max)();
+    int keyint_min = (std::numeric_limits<int>::max)();
     int profile_av = 0;
     int level_idc = 42;
     bool repeat_headers = true;
