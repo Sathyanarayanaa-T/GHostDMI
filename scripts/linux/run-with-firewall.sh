@@ -34,6 +34,10 @@ while [[ $# -gt 0 ]]; do
             DOWN_ARGS+=("$1")
             shift
             ;;
+        --allow-non-rfc1918)
+            FW_ARGS+=("$1")
+            shift
+            ;;
         --subnet)
             [[ $# -ge 2 ]] || { echo "run-with-firewall: $1 requires a value" >&2; exit 1; }
             FW_ARGS+=("$1" "$2")
@@ -80,8 +84,12 @@ DAEMON_HTTP_PORT=""
 DAEMON_HTTPS_PORT=""
 DAEMON_RTC_BEGIN=""
 DAEMON_RTC_END=""
+DAEMON_ALLOW_NON_LAN=0
 for (( i=1; i<${#DAEMON_ARGS[@]}; ++i )); do
     case "${DAEMON_ARGS[i]}" in
+        --allow-non-lan)
+            DAEMON_ALLOW_NON_LAN=1
+            ;;
         --http-port)
             (( i + 1 < ${#DAEMON_ARGS[@]} )) && DAEMON_HTTP_PORT="${DAEMON_ARGS[i+1]}"
             ;;
@@ -153,6 +161,9 @@ if [[ "${CHOSEN_HTTPS}" != "${REQ_HTTPS}" && "${REQ_HTTPS}" != "0" ]]; then
     echo "run-with-firewall: HTTPS port ${REQ_HTTPS} is busy; using port ${CHOSEN_HTTPS}"
 fi
 
+if (( DAEMON_ALLOW_NON_LAN )); then
+    FW_ARGS+=(--allow-non-rfc1918)
+fi
 FW_ARGS+=(--http-port "${CHOSEN_HTTP}" --https-port "${CHOSEN_HTTPS}")
 if [[ -n "${FW_UDP_RANGE}" ]]; then
     FW_ARGS+=(--udp-range "${FW_UDP_RANGE}")

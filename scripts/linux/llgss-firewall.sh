@@ -13,6 +13,7 @@ HTTPS_PORT=8443
 UDP_RANGE="50000:50031"
 SUBNETS=()
 COMMENT="LLGSS-MANAGED"
+ALLOW_NON_RFC1918=0
 DRY_RUN=0
 ACTION=""
 
@@ -28,6 +29,8 @@ Actions:
 Options:
   --subnet CIDR         RFC1918 IPv4 CIDR (repeatable for both LAN and Wi-Fi).
                         Auto-detects all active LAN/Wi-Fi RFC1918 subnets if omitted.
+  --allow-non-rfc1918   Allow explicit/auto-detected non-RFC1918 local subnets (/16../32;
+                        still refuses 0.0.0.0/0 and wildcard rules).
   --http-port PORT      TCP HTTP signaling port (default: 8080).
   --https-port PORT     TCP HTTPS/WSS signaling port (default: 8443).
   --udp-range BEG:END   WebRTC UDP port range (default: 50000:50031).
@@ -123,7 +126,12 @@ validate_rfc1918_cidr() {
         return 0
     fi
 
-    die "subnet '${cidr}' is not strictly within an RFC1918 private LAN range (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)"
+    if (( ALLOW_NON_RFC1918 )); then
+        (( prefix >= 16 )) || die "refusing overly broad non-RFC1918 prefix /${prefix} in '${cidr}'; must be /16../32"
+        return 0
+    fi
+
+    die "subnet '${cidr}' is not strictly within an RFC1918 private LAN range (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16). Pass --allow-non-rfc1918 (or --allow-non-lan via run-with-firewall.sh) if this is your local Wi-Fi/campus network."
 }
 
 is_virtual_iface() {
@@ -173,7 +181,7 @@ detect_lan_subnets() {
         fi
     fi
 
-    (( ${#found[@]} > 0 )) || die "could not detect any RFC1918 LAN/Wi-Fi subnet; pass --subnet explicitly"
+    (( ${#found[@]} > 0 )) || die "could not detect any LAN/Wi-Fi subnet; pass --subnet explicitly"
     printf '%s\n' "${found[@]}"
 }
 
@@ -346,6 +354,10 @@ while [[ $# -gt 0 ]]; do
             [[ $# -ge 2 ]] || die "--comment requires a value"
             COMMENT="$2"
             shift 2
+            ;;
+        --allow-non-rfc1918)
+            ALLOW_NON_RFC1918=1
+            shift
             ;;
         --dry-run)
             DRY_RUN=1
