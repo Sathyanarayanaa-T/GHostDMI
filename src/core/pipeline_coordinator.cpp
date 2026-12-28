@@ -133,6 +133,11 @@ void PipelineCoordinator::Stop() {
         dispatch_thread_.join();
     }
 
+    // Release any remaining frames/packets (and their RAII/COM deleters) after all threads exit.
+    video_capture_queue_.Drain();
+    video_packet_queue_.Drain();
+    audio_packet_queue_.Drain();
+
     running_.store(false, std::memory_order_release);
 }
 

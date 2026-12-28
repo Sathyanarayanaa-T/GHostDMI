@@ -32,13 +32,30 @@ struct DmaBufFrameInfo {
     std::array<DmaBufPlaneInfo, kMaxDmaBufPlanes> planes{};
 };
 
+enum class D3D11SurfaceFormat : uint8_t {
+    kUnknown = 0,
+    kBgra8 = 1, // DXGI_FORMAT_B8G8R8A8_UNORM
+    kNv12 = 2,  // DXGI_FORMAT_NV12
+};
+
+/// Platform-agnostic D3D11 texture descriptor passed via `GpuFrame::native_handle`
+/// when `GpuFrame::format == PixelFormat::kD3D11`. Keeps Win32 headers out of `src/codec/`.
+struct D3D11FrameInfo {
+    void* texture = nullptr;        // ID3D11Texture2D*
+    void* device = nullptr;         // ID3D11Device*
+    void* device_context = nullptr; // ID3D11DeviceContext*
+    uint32_t array_slice = 0;
+    uint32_t adapter_vendor_id = 0; // DXGI_ADAPTER_DESC::VendorId (0 = unknown)
+    D3D11SurfaceFormat surface_format = D3D11SurfaceFormat::kBgra8;
+};
+
 /// Platform-agnostic low-latency H.264 encoder backed by FFmpeg (`libavcodec`).
 ///
 /// Supports CPU NV12 `GpuFrame` input across `h264_nvenc`, `h264_vaapi` (via
-/// `av_hwframe_transfer_data`), and `libx264` software fallback, plus zero-copy
-/// `PixelFormat::kDmaBuf` (`AV_PIX_FMT_DRM_PRIME` -> `h264_vaapi`) on Linux.
-///
-/// Zero-copy hardware seam for Phase 6 (Windows): `PixelFormat::kD3D11` -> `AV_PIX_FMT_D3D11`.
+/// `av_hwframe_transfer_data`), and `libx264` software fallback, zero-copy
+/// `PixelFormat::kDmaBuf` (`AV_PIX_FMT_DRM_PRIME` -> `h264_vaapi`) on Linux, and
+/// zero-copy `PixelFormat::kD3D11` (`AV_PIX_FMT_D3D11` -> `h264_nvenc`/`h264_amf`/`h264_qsv`)
+/// on Windows.
 class FFmpegVideoEncoder final : public core::IVideoEncoder {
 public:
     FFmpegVideoEncoder();
@@ -67,7 +84,7 @@ public:
     bool SetBitrate(uint32_t bitrate_kbps) override;
 
     [[nodiscard]] bool IsRecoverableError() const noexcept override {
-        return last_dmabuf_rejected_;
+        return last_dmabuf_rejected_ || last_d3d11_rejected_;
     }
 
     /// Releases all FFmpeg resources immediately via RAII.
@@ -90,6 +107,10 @@ public:
     /// signaling the capture adapter to fall back seamlessly to SHM/NV12.
     [[nodiscard]] bool last_dmabuf_rejected() const noexcept { return last_dmabuf_rejected_; }
     void ClearDmaBufRejected() noexcept { last_dmabuf_rejected_ = false; }
+    /// True if the most recent `Encode()` rejected a `PixelFormat::kD3D11` frame,
+    /// signaling DXGI capture to fall back seamlessly to CPU NV12 staging.
+    [[nodiscard]] bool last_d3d11_rejected() const noexcept { return last_d3d11_rejected_; }
+    void ClearD3D11Rejected() noexcept { last_d3d11_rejected_ = false; }
 
 private:
     struct Impl;
@@ -104,6 +125,7 @@ private:
     bool initialized_ = false;
     bool used_nvenc_fallback_flags_ = false;
     bool last_dmabuf_rejected_ = false;
+    bool last_d3d11_rejected_ = false;
     bool first_frame_ = true;
     int64_t frame_index_ = 0;
     std::atomic<bool> keyframe_requested_{false};

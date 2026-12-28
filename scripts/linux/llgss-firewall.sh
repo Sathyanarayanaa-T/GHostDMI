@@ -11,8 +11,9 @@ set -euo pipefail
 HTTP_PORT=8080
 HTTPS_PORT=8443
 UDP_RANGE="50000:50031"
-SUBNET=""
+SUBNETS=()
 COMMENT="LLGSS-MANAGED"
+ALLOW_NON_RFC1918=0
 DRY_RUN=0
 ACTION=""
 
@@ -26,8 +27,10 @@ Actions:
   status   Show active ufw rules tagged with the comment marker.
 
 Options:
-  --subnet CIDR         RFC1918 IPv4 CIDR (e.g. 192.168.1.0/24). Auto-detected from
-                        default route if omitted during 'up'.
+  --subnet CIDR         RFC1918 IPv4 CIDR (repeatable for both LAN and Wi-Fi).
+                        Auto-detects all active LAN/Wi-Fi RFC1918 subnets if omitted.
+  --allow-non-rfc1918   Allow explicit/auto-detected non-RFC1918 local subnets (/16../32;
+                        still refuses 0.0.0.0/0 and wildcard rules).
   --http-port PORT      TCP HTTP signaling port (default: 8080).
   --https-port PORT     TCP HTTPS/WSS signaling port (default: 8443).
   --udp-range BEG:END   WebRTC UDP port range (default: 50000:50031).
@@ -123,20 +126,63 @@ validate_rfc1918_cidr() {
         return 0
     fi
 
-    die "subnet '${cidr}' is not strictly within an RFC1918 private LAN range (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)"
+    if (( ALLOW_NON_RFC1918 )); then
+        (( prefix >= 16 )) || die "refusing overly broad non-RFC1918 prefix /${prefix} in '${cidr}'; must be /16../32"
+        return 0
+    fi
+
+    die "subnet '${cidr}' is not strictly within an RFC1918 private LAN range (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16). Pass --allow-non-rfc1918 (or --allow-non-lan via run-with-firewall.sh) if this is your local Wi-Fi/campus network."
 }
 
-detect_lan_subnet() {
+is_virtual_iface() {
+    case "$1" in
+        lo|docker*|veth*|br-*|virbr*|podman*|cni*|flannel*|calico*|zt*|tailscale*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+detect_lan_subnets() {
     command -v ip >/dev/null 2>&1 || die "'ip' command not found; pass --subnet explicitly"
-    local iface
-    iface="$(ip -4 route show default | awk '/^default / { for (i=1; i<=NF; ++i) if ($i=="dev") { print $(i+1); exit } }')"
-    [[ -n "${iface}" ]] || die "could not determine default route interface; pass --subnet explicitly"
 
-    local detected
-    detected="$(ip -4 route show dev "${iface}" proto kernel scope link | awk 'NR==1 { print $1 }')"
-    [[ -n "${detected}" ]] || die "could not determine LAN CIDR on interface '${iface}'; pass --subnet explicitly"
+    local -a found=()
+    local cidr iface
+    while read -r cidr iface; do
+        [[ -n "${cidr}" && -n "${iface}" ]] || continue
+        if is_virtual_iface "${iface}"; then
+            continue
+        fi
+        if (validate_rfc1918_cidr "${cidr}") >/dev/null 2>&1; then
+            local seen=0
+            local existing
+            for existing in "${found[@]}"; do
+                if [[ "${existing}" == "${cidr}" ]]; then
+                    seen=1
+                    break
+                fi
+            done
+            if (( ! seen )); then
+                found+=("${cidr}")
+            fi
+        fi
+    done < <(ip -4 route show proto kernel scope link | awk '{
+        cidr=$1; dev="";
+        for (i=2; i<=NF; ++i) if ($i=="dev") { dev=$(i+1); break }
+        if (cidr ~ /\// && dev != "") print cidr, dev
+    }')
 
-    echo "${detected}"
+    # Fallback to the default-route interface if none matched above.
+    if (( ${#found[@]} == 0 )); then
+        iface="$(ip -4 route show default | awk '/^default / { for (i=1; i<=NF; ++i) if ($i=="dev") { print $(i+1); exit } }')"
+        if [[ -n "${iface}" ]]; then
+            cidr="$(ip -4 route show dev "${iface}" proto kernel scope link | awk 'NR==1 { print $1 }')"
+            if [[ -n "${cidr}" ]]; then
+                found+=("${cidr}")
+            fi
+        fi
+    fi
+
+    (( ${#found[@]} > 0 )) || die "could not detect any LAN/Wi-Fi subnet; pass --subnet explicitly"
+    printf '%s\n' "${found[@]}"
 }
 
 run_cmd() {
@@ -189,15 +235,28 @@ cmd_up() {
     validate_udp_range "${UDP_RANGE}"
     validate_comment "${COMMENT}"
 
-    if [[ -z "${SUBNET}" ]]; then
-        SUBNET="$(detect_lan_subnet)"
+    if (( ${#SUBNETS[@]} == 0 )); then
+        local detected_line
+        while IFS= read -r detected_line; do
+            [[ -n "${detected_line}" ]] || continue
+            SUBNETS+=("${detected_line}")
+        done < <(detect_lan_subnets)
     fi
-    validate_rfc1918_cidr "${SUBNET}"
+
+    local subnet
+    for subnet in "${SUBNETS[@]}"; do
+        validate_rfc1918_cidr "${subnet}"
+    done
     require_root_and_ufw
 
-    run_cmd ufw allow in proto tcp from "${SUBNET}" to any port "${HTTP_PORT}" comment "${COMMENT}"
-    run_cmd ufw allow in proto tcp from "${SUBNET}" to any port "${HTTPS_PORT}" comment "${COMMENT}"
-    run_cmd ufw allow in proto udp from "${SUBNET}" to any port "${UDP_BEGIN}:${UDP_END}" comment "${COMMENT}"
+    for subnet in "${SUBNETS[@]}"; do
+        run_cmd ufw allow in proto tcp from "${subnet}" to any port "${HTTP_PORT}" comment "${COMMENT}"
+        run_cmd ufw allow in proto tcp from "${subnet}" to any port "${HTTPS_PORT}" comment "${COMMENT}"
+        run_cmd ufw allow in proto udp from "${subnet}" to any port "${UDP_BEGIN}:${UDP_END}" comment "${COMMENT}"
+    done
+    if (( ! DRY_RUN )); then
+        echo "llgss-firewall: opened TCP ${HTTP_PORT},${HTTPS_PORT} and UDP ${UDP_BEGIN}:${UDP_END} for: ${SUBNETS[*]}"
+    fi
 }
 
 cmd_down() {
@@ -273,7 +332,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --subnet)
             [[ $# -ge 2 ]] || die "--subnet requires a value"
-            SUBNET="$2"
+            SUBNETS+=("$2")
             shift 2
             ;;
         --http-port)
@@ -295,6 +354,10 @@ while [[ $# -gt 0 ]]; do
             [[ $# -ge 2 ]] || die "--comment requires a value"
             COMMENT="$2"
             shift 2
+            ;;
+        --allow-non-rfc1918)
+            ALLOW_NON_RFC1918=1
+            shift
             ;;
         --dry-run)
             DRY_RUN=1

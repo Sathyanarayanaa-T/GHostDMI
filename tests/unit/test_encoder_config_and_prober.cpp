@@ -225,4 +225,21 @@ TEST(HardwareProberTest, RejectsInvalidConfig) {
     ASSERT_FALSE(result.attempts.empty());
 }
 
+TEST(EncoderConfigTest, ValidatesD3D11VendorCompatibilityForDualGpuSafety) {
+    using namespace llgss::codec;
+    EXPECT_TRUE(IsD3D11VendorCompatibleWithBackend(kPciVendorIdNvidia, VideoEncoderBackend::kNvenc));
+    EXPECT_FALSE(IsD3D11VendorCompatibleWithBackend(kPciVendorIdAmd, VideoEncoderBackend::kNvenc));
+    EXPECT_FALSE(IsD3D11VendorCompatibleWithBackend(kPciVendorIdIntel, VideoEncoderBackend::kNvenc));
+
+    EXPECT_TRUE(IsD3D11VendorCompatibleWithBackend(kPciVendorIdAmd, VideoEncoderBackend::kAmf));
+    EXPECT_FALSE(IsD3D11VendorCompatibleWithBackend(kPciVendorIdNvidia, VideoEncoderBackend::kAmf));
+
+    EXPECT_TRUE(IsD3D11VendorCompatibleWithBackend(kPciVendorIdIntel, VideoEncoderBackend::kQsv));
+    EXPECT_FALSE(IsD3D11VendorCompatibleWithBackend(kPciVendorIdAmd, VideoEncoderBackend::kQsv));
+
+    // Unknown vendor (0) permits probing hardware backends, never software/VA-API.
+    EXPECT_TRUE(IsD3D11VendorCompatibleWithBackend(0U, VideoEncoderBackend::kNvenc));
+    EXPECT_FALSE(IsD3D11VendorCompatibleWithBackend(kPciVendorIdNvidia, VideoEncoderBackend::kLibx264));
+}
+
 } // namespace
