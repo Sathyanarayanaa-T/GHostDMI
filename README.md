@@ -77,7 +77,9 @@ Required tools & libraries:
 **Recommended install via `vcpkg` (PowerShell):**
 ```powershell
 # 1. Install build tools if missing
-winget install --id Kitware.CMake --id Ninja-build.Ninja --id Git.Git
+winget install --id Kitware.CMake -e
+winget install --id Ninja-build.Ninja -e
+winget install --id Git.Git -e
 
 # 2. Bootstrap vcpkg and install media/TLS deps (x64-windows)
 git clone https://github.com/microsoft/vcpkg.git C:\vcpkg
@@ -122,7 +124,10 @@ cmake --build --preset windows-msvc-release
 # cmake --build --preset windows-msvc-release
 ```
 
-If using dynamically linked FFmpeg/Opus/OpenSSL DLLs from `vcpkg` or manual archives, ensure their `bin` directories are on `PATH` (or copied alongside `build\windows-msvc-release\llgss.exe`) at runtime.
+If Windows reports missing DLLs (`avcodec-*.dll`, `opus.dll`, `libcrypto-*.dll`, etc.) at runtime, add your `vcpkg` `bin` folder to `PATH` (or copy the DLLs next to `build\windows-msvc-release\llgss.exe`):
+```powershell
+$env:PATH = "C:\vcpkg\installed\x64-windows\bin;$env:PATH"
+```
 
 Other available presets in [CMakePresets.json](CMakePresets.json):
 
@@ -139,15 +144,21 @@ Other available presets in [CMakePresets.json](CMakePresets.json):
 
 ### 1. Live Desktop Streaming over LAN (with `ufw`)
 
-If `ufw` is active on your host, use the wrapper script to temporarily add LAN-scoped `LLGSS-MANAGED` rules for TCP `8080`/`8443` and UDP `50000:50031`, run the daemon unprivileged, and remove those rules cleanly on exit (`Ctrl+C`):
+If `ufw` is active on your host, use the wrapper script to temporarily add LAN-scoped `LLGSS-MANAGED` rules across **all active Ethernet/LAN and Wi-Fi RFC1918 subnets** on the exact ports `llgss` binds (auto-picking free fallback ports if `8080`/`8443` are busy), run the daemon unprivileged, and remove those rules cleanly on exit (`Ctrl+C`):
 
 ```bash
-# Auto-detects your RFC1918 LAN subnet from the default route
+# Auto-detects all active RFC1918 LAN/Wi-Fi subnets and syncs bound ports
 ./scripts/linux/run-with-firewall.sh -- \
   ./build/linux-release/llgss --profile auto
 ```
 
-Or specify the subnet explicitly:
+If your Wi-Fi/campus network uses a non-RFC1918 local subnet (`/16`–`/32`, e.g. `172.15.x.x`), opt in explicitly with `--allow-non-lan` (the wrapper forwards `--allow-non-rfc1918` to `llgss-firewall.sh` while still blocking `0.0.0.0/0` and `/8`):
+```bash
+./scripts/linux/run-with-firewall.sh -- \
+  ./build/linux-release/llgss --allow-non-lan --profile auto
+```
+
+Or specify one or more subnets explicitly (repeatable for LAN + Wi-Fi):
 ```bash
 ./scripts/linux/run-with-firewall.sh --subnet 192.168.1.0/24 -- \
   ./build/linux-release/llgss --profile auto
@@ -166,10 +177,9 @@ If you do not use `ufw` (or already allow those ports on your LAN), run the bina
 
 ### 2. Connect from LG webOS TV (or Any Browser)
 
-1. Find your host's LAN IP (`ip -4 addr`).
-2. Open **`https://<host-lan-ip>:8443/`** (recommended for LG webOS; accept the self-signed certificate prompt once) or **`http://<host-lan-ip>:8080/`**.
-3. On your Linux desktop, accept the **XDG ScreenCast** share prompt (first run only; a `restore_token` is saved atomically to `~/.local/state/llgss/portal_token`).
-4. On an LG TV, enable **Game Mode** for the lowest display scanout latency.
+1. Copy one of the **`https://...`** (recommended for LG webOS; accept the self-signed certificate prompt once) or **`http://...`** URLs printed by `llgss` on startup. `llgss` automatically lists your reachable LAN/Wi-Fi IPv4 addresses and the exact bound ports (falling back automatically if `8080`/`8443` are busy).
+2. Capture and encoding start **on-demand** when a TV/browser connects (idle until then). On Linux, accept the **XDG ScreenCast** share prompt on first launch (a `restore_token` is saved atomically to `~/.local/state/llgss/portal_token`).
+3. On an LG TV, enable **Game Mode** for the lowest display scanout latency.
 
 **Browser Client Controls:**
 - **`m`** key (or HUD button): toggle the live stats overlay (WS/ICE/connection state, resolution, FPS, jitter-buffer delay, decoded frame count, audio state, negotiated H.264 profile, and host `/metrics` telemetry polled lightly only while visible).
@@ -225,7 +235,7 @@ To remove those rules later:
 Remove-NetFirewallRule -DisplayName "LLGSS Signaling (TCP LAN)","LLGSS WebRTC Media (UDP LAN)"
 ```
 
-Find your Windows host's LAN IP with `ipconfig`, then open **`https://<host-lan-ip>:8443/`** (or `http://<host-lan-ip>:8080/`) from your LG webOS TV or browser.
+Open one of the **`https://...`** or **`http://...`** URLs printed by `llgss.exe` on startup from your LG webOS TV or browser (capture starts on-demand once a peer connects).
 
 ### 6. CLI Reference
 
@@ -330,7 +340,7 @@ python3 tests/e2e/benchmark_latency.py \
 
 - **LG webOS shows `profile-level-id=64001f` in logs/HUD:** Expected under `level-asymmetry-allowed=1`. The TV advertises `64001f` (High L3.1) as its send cap while `h264_nvenc`/`libx264` continues encoding `64002a` (High L4.2) 1080p60 cleanly.
 - **Windows dual-GPU laptop (e.g. AMD/Intel iGPU display + NVIDIA dGPU):** `FFmpegVideoEncoder` automatically rejects mismatched D3D11 adapters by PCI vendor ID before invoking `AV_HWDEVICE_TYPE_D3D11VA` and switches cleanly to CPU NV12 staging (`--force-shm` forces CPU staging from frame 1).
-- **Windows non-RFC1918 LAN/hotspot IP rejected:** By default `--lan-only` allows only loopback and RFC1918 ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`). If your network assigns another private/campus range, pass `--allow-non-lan --bind <your-ip>`.
+- **Windows non-RFC1918 LAN/hotspot IP rejected (or Linux `llgss-firewall` error):** By default `--lan-only` allows only loopback and RFC1918 ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`). If your network assigns another local subnet (`/16`–`/32`), pass `--allow-non-lan` (and `--bind <your-ip>` on Windows if binding a specific adapter). Rejected peers are logged explicitly to `stderr`.
 - **Windows cursor tracking:** `DxgiVideoCapture` tracks `PointerPosition` + `GetFramePointerShape` (`COLOR`, `MASKED_COLOR`, `MONOCHROME`) and handles mouse-only updates over static desktops on both zero-copy D3D11 and CPU staging paths.
 - **Black screen or `0 fps` on Wayland:** Run with `[llgss][pw-video]` terminal logs visible to inspect the negotiated format, modifier, and buffer state. Make sure you shared an active monitor/window in the portal prompt and are running the latest build (supports `0/1` variable/damage-driven Wayland framerates).
 - **DMA-BUF vs SHM on NVIDIA:** Direct `AV_PIX_FMT_DRM_PRIME` zero-copy import targets `h264_vaapi` (AMD/Intel/Mesa). On proprietary NVIDIA (`h264_nvenc`) or software (`libx264`), LLGSS automatically falls back to `MemFd`/SHM → `NV12` without hard-linking `libcuda`.
