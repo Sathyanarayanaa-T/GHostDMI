@@ -81,8 +81,20 @@ std::string ToLowerAscii(std::string_view s) {
     return out;
 }
 
-std::vector<std::string> DetectLanIpv4() {
+std::vector<std::string> DetectLanIpv4(bool include_non_rfc1918) {
     std::vector<std::string> ips;
+    auto maybe_add = [&](const std::string& ip) {
+        if (ip.empty() || ip.rfind("127.", 0) == 0 || ip.rfind("169.254.", 0) == 0) {
+            return;
+        }
+        if (!include_non_rfc1918 && !core::IsRfc1918Ipv4(ip)) {
+            return;
+        }
+        if (std::find(ips.begin(), ips.end(), ip) == ips.end()) {
+            ips.push_back(ip);
+        }
+    };
+
 #ifndef _WIN32
     ifaddrs* ifaddr = nullptr;
     if (getifaddrs(&ifaddr) != 0 || ifaddr == nullptr) {
@@ -97,13 +109,27 @@ std::vector<std::string> DetectLanIpv4() {
         if (inet_ntop(AF_INET, &sa->sin_addr, buf, sizeof(buf)) == nullptr) {
             continue;
         }
-        std::string ip(buf);
-        if (core::IsRfc1918Ipv4(ip) &&
-            std::find(ips.begin(), ips.end(), ip) == ips.end()) {
-            ips.push_back(std::move(ip));
-        }
+        maybe_add(buf);
     }
     freeifaddrs(ifaddr);
+#else
+    char hostname[256]{};
+    if (::gethostname(hostname, sizeof(hostname)) == 0) {
+        addrinfo hints{};
+        hints.ai_family = AF_INET;
+        hints.ai_socktype = SOCK_STREAM;
+        addrinfo* res = nullptr;
+        if (::getaddrinfo(hostname, nullptr, &hints, &res) == 0 && res != nullptr) {
+            for (addrinfo* p = res; p != nullptr; p = p->ai_next) {
+                const auto* sa = reinterpret_cast<const sockaddr_in*>(p->ai_addr);
+                char buf[INET_ADDRSTRLEN]{};
+                if (::inet_ntop(AF_INET, &sa->sin_addr, buf, sizeof(buf)) != nullptr) {
+                    maybe_add(buf);
+                }
+            }
+            ::freeaddrinfo(res);
+        }
+    }
 #endif
     return ips;
 }
@@ -126,7 +152,9 @@ SocketHandle CreateListenSocket(const std::string& bind_address,
 
     int yes = 1;
 #ifdef _WIN32
-    ::setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&yes), sizeof(yes));
+    // On Windows, SO_REUSEADDR allows dual-binding an active port; SO_EXCLUSIVEADDRUSE
+    // ensures busy ports fail cleanly so allow_port_fallback picks a free port.
+    ::setsockopt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&yes), sizeof(yes));
 #else
     ::setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
 #endif
@@ -159,6 +187,54 @@ SocketHandle CreateListenSocket(const std::string& bind_address,
         out_bound_port = requested_port;
     }
     return sock;
+}
+
+SocketHandle CreateListenSocketWithFallback(const std::string& bind_address,
+                                            uint16_t requested_port,
+                                            uint16_t forbidden_port,
+                                            bool allow_fallback,
+                                            uint16_t& out_bound_port) {
+    out_bound_port = 0;
+    if (requested_port == 0U || requested_port != forbidden_port) {
+        SocketHandle sock = CreateListenSocket(bind_address, requested_port, out_bound_port);
+        if (sock != kInvalidSocket && out_bound_port != forbidden_port) {
+            return sock;
+        }
+        if (sock != kInvalidSocket) {
+            CloseSocket(sock);
+            out_bound_port = 0;
+        }
+    }
+    if (!allow_fallback) {
+        return kInvalidSocket;
+    }
+
+    if (requested_port != 0U) {
+        for (uint32_t offset = 1U; offset <= 32U; ++offset) {
+            const uint32_t candidate = static_cast<uint32_t>(requested_port) + offset;
+            if (candidate > 65535U || candidate == forbidden_port) {
+                continue;
+            }
+            SocketHandle sock = CreateListenSocket(
+                bind_address, static_cast<uint16_t>(candidate), out_bound_port);
+            if (sock != kInvalidSocket) {
+                return sock;
+            }
+        }
+    }
+
+    // Final fallback: let the OS choose any free ephemeral port.
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        SocketHandle sock = CreateListenSocket(bind_address, 0U, out_bound_port);
+        if (sock != kInvalidSocket && out_bound_port != forbidden_port) {
+            return sock;
+        }
+        if (sock != kInvalidSocket) {
+            CloseSocket(sock);
+            out_bound_port = 0;
+        }
+    }
+    return kInvalidSocket;
 }
 
 std::string LoadBinaryFile(const std::filesystem::path& path) {
@@ -422,7 +498,8 @@ struct SignalingServer::ActiveSession {
 
 SignalingServer::SignalingServer(SignalingServerConfig config, SignalingServerCallbacks callbacks)
     : config_(std::move(config)), callbacks_(std::move(callbacks)) {
-    lan_ips_ = DetectLanIpv4();
+    EnsureWinsockInitialized();
+    lan_ips_ = DetectLanIpv4(!config_.network.lan_only);
 }
 
 SignalingServer::~SignalingServer() {
@@ -462,21 +539,31 @@ bool SignalingServer::Start() {
     uint16_t https_port = 0;
 
     if (config_.enable_http) {
-        http_sock = CreateListenSocket(config_.bind_address, config_.network.http_port, http_port);
+        http_sock = CreateListenSocketWithFallback(config_.bind_address,
+                                                   config_.network.http_port,
+                                                   0U,
+                                                   config_.allow_port_fallback,
+                                                   http_port);
         if (http_sock == kInvalidSocket) {
-            last_error_ = "failed to bind HTTP signaling port";
+            last_error_ = "failed to bind HTTP signaling port " +
+                          std::to_string(config_.network.http_port);
             tls_ctx_.reset();
             return false;
         }
     }
 
     if (config_.enable_tls) {
-        https_sock = CreateListenSocket(config_.bind_address, config_.network.https_port, https_port);
+        https_sock = CreateListenSocketWithFallback(config_.bind_address,
+                                                    config_.network.https_port,
+                                                    http_port,
+                                                    config_.allow_port_fallback,
+                                                    https_port);
         if (https_sock == kInvalidSocket) {
             if (http_sock != kInvalidSocket) {
                 CloseSocket(http_sock);
             }
-            last_error_ = "failed to bind HTTPS signaling port";
+            last_error_ = "failed to bind HTTPS signaling port " +
+                          std::to_string(config_.network.https_port);
             tls_ctx_.reset();
             return false;
         }

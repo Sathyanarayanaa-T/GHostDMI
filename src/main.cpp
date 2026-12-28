@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <vector>
 
 #include <rtc/rtc.hpp>
 
@@ -456,6 +457,7 @@ int RunServerLoop(const DaemonOptions& opts,
     srv_cfg.video_bitrate_kbps = opts.bitrate_kbps;
     srv_cfg.enable_http = opts.enable_http;
     srv_cfg.enable_tls = opts.enable_tls;
+    srv_cfg.allow_port_fallback = true;
     srv_cfg.telemetry = &telemetry;
 
     llgss::net::SignalingServerCallbacks srv_cbs;
@@ -488,12 +490,50 @@ int RunServerLoop(const DaemonOptions& opts,
         return 1;
     }
 
+    const uint16_t http_port = server.bound_http_port();
+    const uint16_t https_port = server.bound_https_port();
+
     std::cout << "[llgss] daemon listening (" << mode_label << ")\n";
-    if (opts.enable_http) {
-        std::cout << "  HTTP: http://" << opts.bind_address << ':' << server.bound_http_port() << "/\n";
+    if (opts.enable_http && opts.network.http_port != 0U && http_port != opts.network.http_port) {
+        std::cout << "  Note: HTTP port " << opts.network.http_port
+                  << " was busy; bound to port " << http_port << " instead.\n";
     }
-    if (opts.enable_tls) {
-        std::cout << "  HTTPS: https://" << opts.bind_address << ':' << server.bound_https_port() << "/\n";
+    if (opts.enable_tls && opts.network.https_port != 0U && https_port != opts.network.https_port) {
+        std::cout << "  Note: HTTPS port " << opts.network.https_port
+                  << " was busy; bound to port " << https_port << " instead.\n";
+    }
+
+    std::vector<std::string> display_hosts;
+    if (opts.bind_address.empty() || opts.bind_address == "0.0.0.0") {
+        display_hosts = server.lan_ips();
+        if (display_hosts.empty()) {
+            display_hosts.push_back("127.0.0.1");
+        }
+    } else {
+        display_hosts.push_back(opts.bind_address);
+    }
+
+    std::cout << "  Open on your TV / browser:\n";
+    for (const auto& host : display_hosts) {
+        if (opts.enable_tls) {
+            std::cout << "    HTTPS: https://" << host << ':' << https_port << "/\n";
+        }
+        if (opts.enable_http) {
+            std::cout << "    HTTP:  http://" << host << ':' << http_port << "/\n";
+        }
+    }
+    if (opts.enable_http) {
+        std::cout << "  Metrics: http://"
+                  << ((opts.bind_address.empty() || opts.bind_address == "0.0.0.0")
+                          ? std::string("127.0.0.1")
+                          : opts.bind_address)
+                  << ':' << http_port << "/metrics\n";
+    } else if (opts.enable_tls) {
+        std::cout << "  Metrics: https://"
+                  << ((opts.bind_address.empty() || opts.bind_address == "0.0.0.0")
+                          ? std::string("127.0.0.1")
+                          : opts.bind_address)
+                  << ':' << https_port << "/metrics\n";
     }
     std::cout << "  RTC UDP range: " << opts.network.rtc_port_range_begin << '-'
               << opts.network.rtc_port_range_end << " (lan_only="

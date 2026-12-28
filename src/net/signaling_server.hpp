@@ -26,6 +26,7 @@ struct SignalingServerConfig {
     uint32_t video_bitrate_kbps = 18000;
     bool enable_http = true;
     bool enable_tls = true;
+    bool allow_port_fallback = false; // If requested port is busy, bind next free port
     core::TelemetryRegistry* telemetry = nullptr; // Optional non-owning telemetry source
 };
 

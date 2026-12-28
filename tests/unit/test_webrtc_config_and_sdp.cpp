@@ -117,5 +117,42 @@ TEST(SignalingServerTest, StartsAndStopsWithEphemeralHttpAndHttpsPorts) {
     EXPECT_FALSE(server.is_running());
 }
 
+TEST(SignalingServerTest, FallsBackToFreePortWhenRequestedPortIsBusy) {
+    SignalingServerConfig cfg1;
+    cfg1.network.http_port = 0;
+    cfg1.network.https_port = 0;
+    cfg1.bind_address = "127.0.0.1";
+    cfg1.enable_http = true;
+    cfg1.enable_tls = true;
+    cfg1.web_dir = ".";
+
+    SignalingServer first(cfg1);
+    ASSERT_TRUE(first.Start()) << first.last_error();
+    const uint16_t busy_http = first.bound_http_port();
+    const uint16_t busy_https = first.bound_https_port();
+    ASSERT_GT(busy_http, 0U);
+    ASSERT_GT(busy_https, 0U);
+
+    // Without fallback, binding the exact occupied port fails cleanly and mentions the port.
+    SignalingServerConfig strict_cfg = cfg1;
+    strict_cfg.network.http_port = busy_http;
+    strict_cfg.network.https_port = busy_https;
+    strict_cfg.allow_port_fallback = false;
+    SignalingServer strict_srv(strict_cfg);
+    EXPECT_FALSE(strict_srv.Start());
+    EXPECT_NE(strict_srv.last_error().find(std::to_string(busy_http)), std::string::npos);
+
+    // With fallback enabled (daemon default), it automatically selects distinct free ports.
+    SignalingServerConfig fallback_cfg = strict_cfg;
+    fallback_cfg.allow_port_fallback = true;
+    SignalingServer second(fallback_cfg);
+    ASSERT_TRUE(second.Start()) << second.last_error();
+    EXPECT_NE(second.bound_http_port(), busy_http);
+    EXPECT_NE(second.bound_https_port(), busy_https);
+    EXPECT_NE(second.bound_http_port(), second.bound_https_port());
+    second.Stop();
+    first.Stop();
+}
+
 } // namespace
 } // namespace llgss::net
