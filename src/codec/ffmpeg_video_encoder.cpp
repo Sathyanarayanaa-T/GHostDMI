@@ -15,6 +15,20 @@ extern "C" {
 }
 #endif
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <d3d11.h>
+
+extern "C" {
+#include <libavutil/hwcontext_d3d11va.h>
+}
+#endif
+
 namespace llgss::codec {
 namespace {
 
@@ -178,16 +192,129 @@ bool ImportDmaBufToVaapiFrame(const core::GpuFrame& frame,
 }
 #endif
 
+#ifdef _WIN32
+bool CanConsumeD3D11Backend(VideoEncoderBackend backend) noexcept {
+    return backend == VideoEncoderBackend::kNvenc ||
+           backend == VideoEncoderBackend::kAmf ||
+           backend == VideoEncoderBackend::kQsv;
+}
+
+void ReleaseD3D11TextureRef(void*, uint8_t* data) noexcept {
+    if (data != nullptr) {
+        reinterpret_cast<ID3D11Texture2D*>(data)->Release();
+    }
+}
+
+void NoOpD3D11Lock(void*) {}
+
+bool CreateWrappedD3D11FramesContext(const D3D11FrameInfo& info,
+                                     const VideoEncoderConfig& config,
+                                     detail::AVBufferRefPtr& out_dev_ref,
+                                     detail::AVBufferRefPtr& out_frames_ref,
+                                     std::string& error_out) {
+    out_dev_ref.reset();
+    out_frames_ref.reset();
+
+    if (info.device == nullptr || info.device_context == nullptr) {
+        error_out = "D3D11 zero-copy import requires device and device_context pointers";
+        return false;
+    }
+
+    detail::AVBufferRefPtr dev_ref(av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_D3D11VA));
+    if (!dev_ref) {
+        error_out = "av_hwdevice_ctx_alloc(D3D11VA) failed";
+        return false;
+    }
+
+    auto* dev_ctx = reinterpret_cast<AVHWDeviceContext*>(dev_ref->data);
+    auto* d3d_ctx = static_cast<AVD3D11VADeviceContext*>(dev_ctx->hwctx);
+    auto* device = static_cast<ID3D11Device*>(info.device);
+    auto* context = static_cast<ID3D11DeviceContext*>(info.device_context);
+    device->AddRef();
+    context->AddRef();
+    d3d_ctx->device = device;
+    d3d_ctx->device_context = context;
+    // DxgiVideoCapture enables ID3D11Multithread::SetMultithreadProtected(TRUE).
+    d3d_ctx->lock = &NoOpD3D11Lock;
+    d3d_ctx->unlock = &NoOpD3D11Lock;
+    d3d_ctx->lock_ctx = nullptr;
+
+    int ret = av_hwdevice_ctx_init(dev_ref.get());
+    if (ret < 0) {
+        error_out = "av_hwdevice_ctx_init(D3D11VA) failed: " + detail::AvErrorString(ret);
+        return false;
+    }
+
+    detail::AVBufferRefPtr frames_ref(av_hwframe_ctx_alloc(dev_ref.get()));
+    if (!frames_ref) {
+        error_out = "av_hwframe_ctx_alloc(D3D11) failed";
+        return false;
+    }
+
+    auto* frames_ctx = reinterpret_cast<AVHWFramesContext*>(frames_ref->data);
+    frames_ctx->format = AV_PIX_FMT_D3D11;
+    frames_ctx->sw_format = (info.surface_format == D3D11SurfaceFormat::kNv12)
+                                ? AV_PIX_FMT_NV12
+                                : AV_PIX_FMT_BGRA;
+    frames_ctx->width = static_cast<int>(config.width);
+    frames_ctx->height = static_cast<int>(config.height);
+    frames_ctx->initial_pool_size = 0;
+
+    ret = av_hwframe_ctx_init(frames_ref.get());
+    if (ret < 0) {
+        error_out = "av_hwframe_ctx_init(D3D11) failed: " + detail::AvErrorString(ret);
+        return false;
+    }
+
+    out_dev_ref = std::move(dev_ref);
+    out_frames_ref = std::move(frames_ref);
+    return true;
+}
+
+bool WrapD3D11TextureFrame(const D3D11FrameInfo& info,
+                           const core::GpuFrame& frame,
+                           AVBufferRef* hw_frames_ctx,
+                           AVFrame& dst_hw_frame,
+                           std::string& error_out) {
+    if (info.texture == nullptr || hw_frames_ctx == nullptr) {
+        error_out = "D3D11 texture or hw_frames_ctx is null";
+        return false;
+    }
+    auto* tex = static_cast<ID3D11Texture2D*>(info.texture);
+    tex->AddRef();
+    detail::AVBufferRefPtr tex_buf(av_buffer_create(reinterpret_cast<uint8_t*>(tex),
+                                                    0,
+                                                    &ReleaseD3D11TextureRef,
+                                                    nullptr,
+                                                    0));
+    if (!tex_buf) {
+        tex->Release();
+        error_out = "av_buffer_create failed for ID3D11Texture2D";
+        return false;
+    }
+
+    av_frame_unref(&dst_hw_frame);
+    dst_hw_frame.format = AV_PIX_FMT_D3D11;
+    dst_hw_frame.width = static_cast<int>(frame.width);
+    dst_hw_frame.height = static_cast<int>(frame.height);
+    dst_hw_frame.data[0] = reinterpret_cast<uint8_t*>(tex);
+    dst_hw_frame.data[1] = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(info.array_slice));
+    dst_hw_frame.buf[0] = tex_buf.release();
+    dst_hw_frame.hw_frames_ctx = av_buffer_ref(hw_frames_ctx);
+    if (dst_hw_frame.hw_frames_ctx == nullptr) {
+        av_frame_unref(&dst_hw_frame);
+        error_out = "av_buffer_ref(hw_frames_ctx) failed for D3D11 frame";
+        return false;
+    }
+    return true;
+}
+#endif
+
 bool ValidateCpuNv12Frame(const core::GpuFrame& frame,
                           const VideoEncoderConfig& config,
                           std::string& error_out) {
-    if (frame.format == core::PixelFormat::kD3D11) {
-        // Phase 6 (Windows) seam: wrap ID3D11Texture2D* via AV_PIX_FMT_D3D11 hardware frames ctx.
-        error_out = "D3D11 zero-copy encoding is scheduled for Phase 6; pass CPU kNv12 frame";
-        return false;
-    }
     if (frame.format != core::PixelFormat::kNv12) {
-        error_out = "Unsupported pixel format; FFmpegVideoEncoder currently expects PixelFormat::kNv12";
+        error_out = "Unsupported pixel format; FFmpegVideoEncoder expects PixelFormat::kNv12";
         return false;
     }
     if (frame.native_handle == nullptr) {
@@ -218,6 +345,8 @@ struct FFmpegVideoEncoder::Impl {
     detail::AVFramePtr sw_frame{};
     detail::AVFramePtr hw_frame{};
     detail::AVPacketPtr packet{};
+    void* active_d3d11_device = nullptr;
+    D3D11SurfaceFormat active_d3d11_surface_format = D3D11SurfaceFormat::kUnknown;
 };
 
 FFmpegVideoEncoder::FFmpegVideoEncoder() : impl_(std::make_unique<Impl>()) {}
@@ -232,11 +361,14 @@ void FFmpegVideoEncoder::Shutdown() noexcept {
         impl_->hw_frame.reset();
         impl_->sw_frame.reset();
         impl_->session = {};
+        impl_->active_d3d11_device = nullptr;
+        impl_->active_d3d11_surface_format = D3D11SurfaceFormat::kUnknown;
     }
     active_codec_name_.clear();
     initialized_ = false;
     used_nvenc_fallback_flags_ = false;
     last_dmabuf_rejected_ = false;
+    last_d3d11_rejected_ = false;
     first_frame_ = true;
     frame_index_ = 0;
     keyframe_requested_.store(false, std::memory_order_release);
@@ -384,6 +516,7 @@ bool FFmpegVideoEncoder::SetBitrate(uint32_t bitrate_kbps) {
 bool FFmpegVideoEncoder::Encode(const core::GpuFrame& frame, core::EncodedPacket& out_pkt) {
     out_pkt = {};
     last_dmabuf_rejected_ = false;
+    last_d3d11_rejected_ = false;
     if (!initialized_ || !impl_ || !impl_->session.ctx) {
         last_error_ = "FFmpegVideoEncoder is not initialized";
         return false;
@@ -393,7 +526,94 @@ bool FFmpegVideoEncoder::Encode(const core::GpuFrame& frame, core::EncodedPacket
         first_frame_ || keyframe_requested_.exchange(false, std::memory_order_acq_rel);
     AVFrame* submit_frame = nullptr;
 
-    if (frame.format == core::PixelFormat::kDmaBuf) {
+    if (frame.format == core::PixelFormat::kD3D11) {
+#ifdef _WIN32
+        if (!CanConsumeD3D11Backend(active_backend_)) {
+            last_d3d11_rejected_ = true;
+            last_error_ = "Active encoder backend (" + active_codec_name_ +
+                          ") cannot consume AV_PIX_FMT_D3D11 zero-copy frames";
+            if (force_idr) {
+                keyframe_requested_.store(true, std::memory_order_release);
+            }
+            return false;
+        }
+        if (frame.width != config_.width || frame.height != config_.height) {
+            last_d3d11_rejected_ = true;
+            last_error_ = "D3D11 frame dimensions do not match initialized encoder dimensions";
+            if (force_idr) {
+                keyframe_requested_.store(true, std::memory_order_release);
+            }
+            return false;
+        }
+        if (frame.native_handle == nullptr || frame.data_size < sizeof(D3D11FrameInfo)) {
+            last_d3d11_rejected_ = true;
+            last_error_ = "D3D11 frame requires D3D11FrameInfo descriptor in native_handle";
+            if (force_idr) {
+                keyframe_requested_.store(true, std::memory_order_release);
+            }
+            return false;
+        }
+
+        const auto& info = *static_cast<const D3D11FrameInfo*>(frame.native_handle);
+        const bool need_hw_reopen =
+            (impl_->session.input_pix_fmt != AV_PIX_FMT_D3D11) ||
+            (impl_->active_d3d11_device != info.device) ||
+            (impl_->active_d3d11_surface_format != info.surface_format);
+        if (need_hw_reopen) {
+            detail::AVBufferRefPtr dev_ref;
+            detail::AVBufferRefPtr frames_ref;
+            std::string hw_err;
+            if (!CreateWrappedD3D11FramesContext(info, config_, dev_ref, frames_ref, hw_err)) {
+                last_d3d11_rejected_ = true;
+                last_error_ = hw_err;
+                if (force_idr) {
+                    keyframe_requested_.store(true, std::memory_order_release);
+                }
+                return false;
+            }
+            detail::OpenedEncoderSession hw_session{};
+            if (!detail::OpenEncoderSession(config_, active_params_, hw_session, hw_err, frames_ref.get())) {
+                last_d3d11_rejected_ = true;
+                last_error_ = "D3D11 zero-copy encoder open failed: " + hw_err;
+                if (force_idr) {
+                    keyframe_requested_.store(true, std::memory_order_release);
+                }
+                return false;
+            }
+            impl_->session = std::move(hw_session);
+            impl_->active_d3d11_device = info.device;
+            impl_->active_d3d11_surface_format = info.surface_format;
+            first_frame_ = true;
+        }
+
+        if (!impl_->hw_frame) {
+            impl_->hw_frame.reset(av_frame_alloc());
+            if (!impl_->hw_frame) {
+                last_d3d11_rejected_ = true;
+                last_error_ = "Failed to allocate D3D11 AVFrame";
+                return false;
+            }
+        }
+        std::string wrap_err;
+        if (!WrapD3D11TextureFrame(
+                info, frame, impl_->session.hw_frames_ctx.get(), *impl_->hw_frame, wrap_err)) {
+            last_d3d11_rejected_ = true;
+            last_error_ = wrap_err;
+            if (force_idr) {
+                keyframe_requested_.store(true, std::memory_order_release);
+            }
+            return false;
+        }
+        submit_frame = impl_->hw_frame.get();
+#else
+        last_d3d11_rejected_ = true;
+        last_error_ = "D3D11 zero-copy encoding is only supported on Windows";
+        if (force_idr) {
+            keyframe_requested_.store(true, std::memory_order_release);
+        }
+        return false;
+#endif
+    } else if (frame.format == core::PixelFormat::kDmaBuf) {
 #ifdef __linux__
         if (!impl_->hw_frame) {
             impl_->hw_frame.reset(av_frame_alloc());
@@ -431,6 +651,25 @@ bool FFmpegVideoEncoder::Encode(const core::GpuFrame& frame, core::EncodedPacket
             }
             return false;
         }
+
+#ifdef _WIN32
+        // Seamless transition back to NV12 if capture fell back from D3D11 zero-copy to CPU staging.
+        if (impl_->session.input_pix_fmt == AV_PIX_FMT_D3D11) {
+            detail::OpenedEncoderSession nv12_session{};
+            std::string reopen_err;
+            if (!detail::OpenEncoderSession(config_, active_params_, nv12_session, reopen_err)) {
+                last_error_ = "Failed to reopen encoder for CPU NV12 fallback: " + reopen_err;
+                if (force_idr) {
+                    keyframe_requested_.store(true, std::memory_order_release);
+                }
+                return false;
+            }
+            impl_->session = std::move(nv12_session);
+            impl_->active_d3d11_device = nullptr;
+            impl_->active_d3d11_surface_format = D3D11SurfaceFormat::kUnknown;
+            first_frame_ = true;
+        }
+#endif
 
         const int writable_ret = av_frame_make_writable(impl_->sw_frame.get());
         if (writable_ret < 0) {
@@ -480,6 +719,8 @@ bool FFmpegVideoEncoder::Encode(const core::GpuFrame& frame, core::EncodedPacket
     if (send_ret < 0) {
         if (frame.format == core::PixelFormat::kDmaBuf) {
             last_dmabuf_rejected_ = true;
+        } else if (frame.format == core::PixelFormat::kD3D11) {
+            last_d3d11_rejected_ = true;
         }
         last_error_ = "avcodec_send_frame failed: " + detail::AvErrorString(send_ret);
         return false;

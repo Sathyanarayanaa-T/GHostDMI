@@ -37,6 +37,11 @@
 #include "platform/linux/xdg_portal_session.hpp"
 #endif
 
+#if defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
+#include "platform/windows/dxgi_video_capture.hpp"
+#include "platform/windows/wasapi_audio_capture.hpp"
+#endif
+
 namespace {
 
 std::atomic<bool> g_stop_requested{false};
@@ -82,6 +87,7 @@ struct DaemonOptions {
     std::filesystem::path web_dir;
     std::filesystem::path portal_token_path;
     std::string audio_target;
+    std::string display_id;
     llgss::core::NetworkConfig network{};
     std::string profile = "auto";
     std::string encoder = "auto";
@@ -134,7 +140,8 @@ void PrintUsage(const char* argv0) {
         << "  --synthetic                 Stream synthetic 1080p60 NV12 + 440 Hz stereo audio\n"
         << "  --force-shm                 Force MemFd/SHM capture path (skip DMA-BUF negotiation)\n"
         << "  --portal-token-path <path>  Override XDG ScreenCast restore_token path\n"
-        << "  --audio-target <node>       Override PipeWire audio target/monitor node\n"
+        << "  --display <id>              Target display output ID/name (Windows DXGI)\n"
+        << "  --audio-target <node>       Override PipeWire node or WASAPI render device\n"
         << "  --no-audio                  Disable desktop audio capture (video-only)\n"
         << "  --web-dir <path>            Static web client directory (default: " LLGSS_DEFAULT_WEB_DIR ")\n"
         << "  --bind <ip>                 Bind address (default: 0.0.0.0)\n"
@@ -143,7 +150,7 @@ void PrintUsage(const char* argv0) {
         << "  --rtc-port-begin <port>     WebRTC UDP port range start (default: 50000)\n"
         << "  --rtc-port-end <port>       WebRTC UDP port range end (default: 50031)\n"
         << "  --profile <id>              auto | 64002a | 4d002a | 42e02a | 42e028 (default: auto)\n"
-        << "  --encoder <name>            auto | nvenc | vaapi | libx264 (default: auto)\n"
+        << "  --encoder <name>            auto | nvenc | vaapi | amf | qsv | libx264 (default: auto)\n"
         << "  --width <px>                Video width (default: 1920)\n"
         << "  --height <px>               Video height (default: 1080)\n"
         << "  --fps <fps>                 Target frame rate (default: 60)\n"
@@ -187,6 +194,10 @@ bool ParseArgs(int argc, char* argv[], DaemonOptions& opts) {
             const auto v = next_value();
             if (v.empty()) return false;
             opts.portal_token_path = std::filesystem::path(v);
+        } else if (arg == "--display") {
+            const auto v = next_value();
+            if (v.empty()) return false;
+            opts.display_id = std::string(v);
         } else if (arg == "--audio-target") {
             const auto v = next_value();
             if (v.empty()) return false;
@@ -240,13 +251,16 @@ bool ParseArgs(int argc, char* argv[], DaemonOptions& opts) {
 class ConfiguredVideoEncoder final : public llgss::core::IVideoEncoder {
 public:
     using DmaBufRejectedCallback = std::function<void(uint64_t modifier, std::string_view reason)>;
+    using D3D11RejectedCallback = std::function<void(std::string_view reason)>;
 
     ConfiguredVideoEncoder(llgss::codec::H264Profile profile,
                            llgss::codec::VideoEncoderBackend preferred_backend,
-                           DmaBufRejectedCallback on_dmabuf_rejected = {})
+                           DmaBufRejectedCallback on_dmabuf_rejected = {},
+                           D3D11RejectedCallback on_d3d11_rejected = {})
         : profile_(profile),
           preferred_backend_(preferred_backend),
-          on_dmabuf_rejected_(std::move(on_dmabuf_rejected)) {}
+          on_dmabuf_rejected_(std::move(on_dmabuf_rejected)),
+          on_d3d11_rejected_(std::move(on_d3d11_rejected)) {}
 
     void SetProfile(llgss::codec::H264Profile profile) noexcept { profile_ = profile; }
 
@@ -280,6 +294,10 @@ public:
             on_dmabuf_rejected_(mod, inner_.last_error());
             inner_.ClearDmaBufRejected();
         }
+        if (!ok && inner_.last_d3d11_rejected() && on_d3d11_rejected_) {
+            on_d3d11_rejected_(inner_.last_error());
+            inner_.ClearD3D11Rejected();
+        }
         return ok;
     }
 
@@ -299,6 +317,7 @@ private:
     llgss::codec::H264Profile profile_;
     llgss::codec::VideoEncoderBackend preferred_backend_;
     DmaBufRejectedCallback on_dmabuf_rejected_;
+    D3D11RejectedCallback on_d3d11_rejected_;
     llgss::codec::FFmpegVideoEncoder inner_;
 };
 
@@ -323,10 +342,14 @@ int RunServerLoop(const DaemonOptions& opts,
     std::mutex bitrate_mutex;
     llgss::core::BitrateController bitrate_ctrl(br_cfg);
 
+    const bool is_zero_copy_mode =
+        (std::string_view(mode_label) == "linux-pipewire-dmabuf") ||
+        (std::string_view(mode_label) == "windows-dxgi-d3d11");
+
     telemetry.SetCaptureMode(mode_label);
     telemetry.SetBitrateBounds(opts.bitrate_kbps, min_bitrate_kbps, opts.bitrate_kbps);
     telemetry.SetCurrentBitrateKbps(opts.bitrate_kbps);
-    telemetry.SetZeroCopyActive(std::string_view(mode_label) == "linux-pipewire-dmabuf");
+    telemetry.SetZeroCopyActive(is_zero_copy_mode);
 
     llgss::net::SignalingServer* server_ptr = nullptr;
     std::mutex pipeline_mutex;
@@ -371,7 +394,7 @@ int RunServerLoop(const DaemonOptions& opts,
         telemetry.ResetRtcpStats();
         telemetry.SetCurrentBitrateKbps(opts.bitrate_kbps);
         telemetry.SetCaptureMode(mode_label);
-        telemetry.SetZeroCopyActive(std::string_view(mode_label) == "linux-pipewire-dmabuf");
+        telemetry.SetZeroCopyActive(is_zero_copy_mode);
 
         if (on_before_start) {
             on_before_start();
@@ -618,6 +641,55 @@ int main(int argc, char* argv[]) {
 
     portal.Stop();
     return rc;
+#elif defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
+    using namespace llgss::platform::win_cap;
+
+    DxgiVideoCaptureOptions dxgi_opts;
+    dxgi_opts.display_id = opts.display_id;
+    dxgi_opts.force_shm = opts.force_shm;
+    DxgiVideoCapture video_capture(dxgi_opts);
+
+    WasapiAudioCaptureOptions wasapi_opts;
+    wasapi_opts.target_device = opts.audio_target;
+    WasapiAudioCapture audio_capture(wasapi_opts);
+
+    llgss::core::TelemetryRegistry telemetry;
+    ConfiguredVideoEncoder video_encoder(
+        llgss::codec::H264Profile::kHigh,
+        ParseEncoderBackend(opts.encoder),
+        {},
+        [&video_capture, &telemetry](std::string_view reason) {
+            std::cerr << "[llgss] encoder rejected D3D11 zero-copy frame: " << reason
+                      << " -> falling back to CPU NV12 staging\n";
+            telemetry.SetZeroCopyActive(false);
+            telemetry.SetCaptureMode("windows-dxgi-cpu");
+            video_capture.SetCpuFallback(true);
+        });
+    llgss::codec::OpusAudioEncoder audio_encoder;
+
+    const char* mode_label = opts.force_shm ? "windows-dxgi-cpu" : "windows-dxgi-d3d11";
+    return RunServerLoop(
+        opts,
+        mode_label,
+        video_capture,
+        opts.no_audio ? nullptr : &audio_capture,
+        video_encoder,
+        audio_encoder,
+        opts.width,
+        opts.height,
+        telemetry,
+        {},
+        [&]() {
+            const auto vstats = video_capture.Stats();
+            std::cout << "[llgss] capture stats: display=" << vstats.active_display_id
+                      << " mode=" << (vstats.cpu_fallback_active ? "cpu-staging" : "d3d11-zero-copy")
+                      << " zero_copy_frames=" << vstats.zero_copy_frames
+                      << " cpu_fallback_frames=" << vstats.cpu_fallback_frames
+                      << " access_lost=" << vstats.access_lost_count
+                      << " device_removed=" << vstats.device_removed_count
+                      << " device_reset=" << vstats.device_reset_count
+                      << " reinits=" << vstats.reinit_count << '\n';
+        });
 #else
     std::cerr << "[llgss] live capture is not enabled on this platform build; "
                  "run with --synthetic for end-to-end WebRTC streaming.\n";

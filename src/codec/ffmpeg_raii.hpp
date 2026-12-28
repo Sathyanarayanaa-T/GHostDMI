@@ -82,7 +82,8 @@ struct OpenedEncoderSession {
 inline bool OpenEncoderSession(const VideoEncoderConfig& config,
                                const BuiltEncoderParams& params,
                                OpenedEncoderSession& out_session,
-                               std::string& error_out) {
+                               std::string& error_out,
+                               AVBufferRef* external_d3d11_frames_ctx = nullptr) {
     out_session = {};
 
     const AVCodec* codec = avcodec_find_encoder_by_name(params.codec_name.c_str());
@@ -121,7 +122,26 @@ inline bool OpenEncoderSession(const VideoEncoderConfig& config,
     ctx->flags |= AV_CODEC_FLAG_LOW_DELAY;
 #endif
 
-    if (params.backend == VideoEncoderBackend::kVaapi) {
+    if (external_d3d11_frames_ctx != nullptr) {
+#ifdef _WIN32
+        ctx->pix_fmt = AV_PIX_FMT_D3D11;
+        ctx->hw_frames_ctx = av_buffer_ref(external_d3d11_frames_ctx);
+        if (ctx->hw_frames_ctx == nullptr) {
+            error_out = "av_buffer_ref(d3d11 hw_frames_ctx) failed";
+            return false;
+        }
+        out_session.hw_frames_ctx.reset(av_buffer_ref(external_d3d11_frames_ctx));
+        auto* frames_ctx = reinterpret_cast<AVHWFramesContext*>(external_d3d11_frames_ctx->data);
+        if (frames_ctx != nullptr && frames_ctx->device_ref != nullptr) {
+            out_session.hw_device_ctx.reset(av_buffer_ref(frames_ctx->device_ref));
+        }
+        out_session.input_pix_fmt = AV_PIX_FMT_D3D11;
+#else
+        (void)external_d3d11_frames_ctx;
+        error_out = "D3D11 hardware frames context is only supported on Windows";
+        return false;
+#endif
+    } else if (params.backend == VideoEncoderBackend::kVaapi) {
         AVBufferRef* raw_hw_dev = nullptr;
         const char* dev_path = config.vaapi_device.empty() ? nullptr : config.vaapi_device.c_str();
         int ret = av_hwdevice_ctx_create(&raw_hw_dev, AV_HWDEVICE_TYPE_VAAPI, dev_path, nullptr, 0);

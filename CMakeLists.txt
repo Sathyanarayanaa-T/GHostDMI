@@ -321,13 +321,63 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 # ------------------------------------------------------------------------------
-# Daemon executable (Phase 3 synthetic + Phase 4 live Linux WebRTC streaming)
+# Phase 6 Windows OS-agnostic helper core (built & tested on BOTH Linux & Windows)
+# ------------------------------------------------------------------------------
+add_library(llgss_platform_windows_core STATIC
+    src/platform/windows/dxgi_display_selector.cpp
+    src/platform/windows/dxgi_recovery_state.cpp
+    src/platform/windows/wasapi_resampler.cpp
+)
+target_include_directories(llgss_platform_windows_core
+    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_link_libraries(llgss_platform_windows_core
+    PUBLIC llgss_core
+    PRIVATE llgss_warnings llgss_sanitizers
+)
+
+# ------------------------------------------------------------------------------
+# Phase 6 Windows capture adapter (strictly gated to Windows / WIN32)
+# ------------------------------------------------------------------------------
+set(LLGSS_HAS_WINDOWS_CAPTURE OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    add_library(llgss_platform_windows STATIC
+        src/platform/windows/dxgi_video_capture.cpp
+        src/platform/windows/wasapi_audio_capture.cpp
+    )
+    target_include_directories(llgss_platform_windows
+        PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    target_compile_definitions(llgss_platform_windows PRIVATE
+        LLGSS_HAS_WINDOWS_CAPTURE=1
+    )
+    target_link_libraries(llgss_platform_windows
+        PUBLIC
+            llgss_platform_windows_core
+            llgss_core
+            llgss_codec
+        PRIVATE
+            d3d11
+            dxgi
+            ole32
+            propsys
+            avrt
+            uuid
+            llgss_warnings
+            llgss_sanitizers
+    )
+    set(LLGSS_HAS_WINDOWS_CAPTURE ON)
+endif()
+
+# ------------------------------------------------------------------------------
+# Daemon executable (Phase 3 synthetic + Phase 4 Linux + Phase 6 Windows capture)
 # ------------------------------------------------------------------------------
 add_executable(llgss src/main.cpp)
 target_compile_definitions(llgss PRIVATE
     LLGSS_DEFAULT_WEB_DIR="web"
     LLGSS_ENABLE_SYNTHETIC_MODE=$<IF:$<BOOL:${LLGSS_ENABLE_SYNTHETIC_MODE}>,1,0>
     LLGSS_HAS_LINUX_CAPTURE=$<IF:$<BOOL:${LLGSS_HAS_LINUX_CAPTURE}>,1,0>
+    LLGSS_HAS_WINDOWS_CAPTURE=$<IF:$<BOOL:${LLGSS_HAS_WINDOWS_CAPTURE}>,1,0>
 )
 target_link_libraries(llgss PRIVATE
     llgss_core
@@ -341,6 +391,9 @@ if(LLGSS_ENABLE_SYNTHETIC_MODE)
 endif()
 if(LLGSS_HAS_LINUX_CAPTURE)
     target_link_libraries(llgss PRIVATE llgss_platform_linux)
+endif()
+if(LLGSS_HAS_WINDOWS_CAPTURE)
+    target_link_libraries(llgss PRIVATE llgss_platform_windows)
 endif()
 
 # ------------------------------------------------------------------------------
@@ -460,6 +513,43 @@ if(LLGSS_BUILD_TESTS)
     gtest_discover_tests(llgss_net_integration_tests
         PROPERTIES LABELS "integration;sanitizer"
     )
+
+    # Phase 6 pure OS-agnostic Windows helper tests (run on both Linux and Windows).
+    add_executable(llgss_windows_unit_tests
+        tests/unit/test_dxgi_display_selector.cpp
+        tests/unit/test_dxgi_recovery_state.cpp
+        tests/unit/test_wasapi_resampler.cpp
+    )
+    target_link_libraries(llgss_windows_unit_tests PRIVATE
+        llgss_platform_windows_core
+        llgss_warnings
+        llgss_sanitizers
+        GTest::gtest_main
+    )
+    gtest_discover_tests(llgss_windows_unit_tests
+        PROPERTIES LABELS "unit;sanitizer"
+    )
+
+    if(CMAKE_SYSTEM_NAME STREQUAL "Windows" AND LLGSS_HAS_WINDOWS_CAPTURE)
+        add_executable(llgss_windows_hil_tests
+            tests/integration/test_windows_capture_hil.cpp
+        )
+        target_link_libraries(llgss_windows_hil_tests PRIVATE
+            llgss_platform_windows
+            llgss_codec
+            llgss_warnings
+            llgss_sanitizers
+        )
+        add_test(
+            NAME llgss_windows_capture_hil
+            COMMAND $<TARGET_FILE:llgss_windows_hil_tests>
+        )
+        set_tests_properties(llgss_windows_capture_hil PROPERTIES
+            LABELS "hil"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 120
+        )
+    endif()
 
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         if(LLGSS_HAS_LINUX_CAPTURE)

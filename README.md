@@ -1,12 +1,12 @@
 # LLGSS — Low-Latency Game Streaming Service
 
-A lean, self-hosted **C++20** game streaming daemon that captures desktop video (**1080p @ 60 FPS**) and system audio (**48 kHz stereo**) on a Linux (and planned Windows) gaming PC and streams them over LAN to an **LG webOS TV browser** (or any modern desktop browser) via **WebRTC** with a target glass-to-glass latency of **under 40 ms**.
+A lean, self-hosted **C++20** game streaming daemon that captures desktop video (**1080p @ 60 FPS**) and system audio (**48 kHz stereo**) on a Linux or Windows gaming PC and streams them over LAN to an **LG webOS TV browser** (or any modern desktop browser) via **WebRTC** with a target glass-to-glass latency of **under 40 ms**.
 
 No Docker, no GStreamer, no monolithic `libwebrtc`, and no hard-linked proprietary GPU libraries (`libcuda` / `libnvidia-encode` / `libnvcuvid`).
 
 ## Current Status
 
-Linux end-to-end streaming works today (video, desktop audio, A/V sync, and auto-reconnect), verified against desktop browsers and an LG webOS TV browser.
+Linux end-to-end streaming works today (video, desktop audio, A/V sync, telemetry, and auto-reconnect), verified against desktop browsers and an LG webOS TV browser. The Phase 6 Windows capture adapter (DXGI + WASAPI + D3D11 zero-copy encode seam) is implemented and passes all Linux unit/sanitizer/E2E/HIL gates; Windows MSVC compilation and live HIL verification are pending on a physical Windows 10/11 host.
 
 | Phase | Milestone | Status |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Linux end-to-end streaming works today (video, desktop audio, A/V sync, and auto
 | Phase 3 | `libdatachannel` WebRTC transport, HTTP/HTTPS/WS/WSS signaling server, vanilla HTML5/JS client | Done |
 | Phase 4 | Linux capture adapter: XDG Desktop Portal (`sd-bus`) + PipeWire (`DMA-BUF` / `SHM`) video & monitor audio | Done |
 | Phase 5 | `/metrics` JSON telemetry endpoint, adaptive bitrate controller, GPU-reset recovery, 30-min soak harness | Done |
-| Phase 6 | Windows capture adapter: DXGI Desktop Duplication (`ID3D11Texture2D`) + WASAPI loopback audio | Planned |
+| Phase 6 | Windows capture adapter: DXGI Desktop Duplication (`ID3D11Texture2D`) + WASAPI loopback audio | Implemented (Windows MSVC/HIL pending) |
 | Phase 7 | Cross-distro packaging (AppImage/Flatpak, Windows ZIP) & GitHub Actions CI matrix | Planned |
 
 ### What Works Right Now
@@ -67,12 +67,33 @@ sudo dnf install -y gcc-c++ cmake ninja-build pkgconf-pkg-config git openssl-dev
 sudo apt update && sudo apt install -y build-essential cmake ninja-build pkg-config git libssl-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev libopus-dev libpipewire-0.3-dev libspa-0.2-dev libdrm-dev libsystemd-dev binutils
 ```
 
-> **Windows:** CMake presets (`windows-msvc-debug`, `windows-msvc-release`) exist for building the shared core/codec/net libraries and synthetic mode using `FFMPEG_ROOT` / `OPUS_ROOT` (or vcpkg). Live DXGI/WASAPI capture is planned for Phase 6.
+### Windows Dependencies (Windows 10 / 11)
+Required tools & libraries:
+- **Visual Studio 2022** (or Build Tools) with the **Desktop development with C++** workload (MSVC v143+, Windows 10/11 SDK)
+- **CMake** >= 3.24, **Ninja**, and **Git** (all included with VS 2022 or installable via `winget`)
+- **OpenSSL**, **FFmpeg** (`libavcodec`, `libavutil`, `libswscale`, `libswresample`), and **libopus** (`opus`)
+- System libraries linked automatically on Windows: `d3d11`, `dxgi`, `ole32`, `propsys`, `avrt`, `uuid`, `ws2_32`
+
+**Recommended install via `vcpkg` (PowerShell):**
+```powershell
+# 1. Install build tools if missing
+winget install --id Kitware.CMake --id Ninja-build.Ninja --id Git.Git
+
+# 2. Bootstrap vcpkg and install media/TLS deps (x64-windows)
+git clone https://github.com/microsoft/vcpkg.git C:\vcpkg
+C:\vcpkg\bootstrap-vcpkg.bat
+C:\vcpkg\vcpkg.exe install ffmpeg[x264,nvcodec]:x64-windows opus:x64-windows openssl:x64-windows pkgconf:x64-windows
+```
+
+Alternatively, install prebuilt FFmpeg / Opus / OpenSSL development archives and set `FFMPEG_ROOT`, `OPUS_ROOT`, and `OPENSSL_ROOT_DIR` in your environment before running CMake.
+
+`libdatachannel` (`v0.25.0`, bundled `libjuice`/`libsrtp`/`usrsctp`/`plog`) and GoogleTest (`v1.18.0`) are fetched automatically via CMake `FetchContent` on the first configure (requires internet access).
 
 ## Build
 
 Clone the repository and configure + build with CMake presets:
 
+### Linux
 ```bash
 git clone https://github.com/Sathyanarayanaa-T/LLGSS.git
 cd LLGSS
@@ -82,15 +103,37 @@ cmake --preset linux-release
 cmake --build --preset linux-release
 ```
 
+### Windows (Developer PowerShell for VS 2022)
+Open **Developer PowerShell for VS 2022** so `cl.exe` and the Windows SDK are on `PATH`, then configure and build:
+
+```powershell
+git clone https://github.com/Sathyanarayanaa-T/LLGSS.git
+cd LLGSS
+
+# With vcpkg toolchain (recommended)
+cmake --preset windows-msvc-release -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+cmake --build --preset windows-msvc-release
+
+# Or using manual FFMPEG_ROOT / OPUS_ROOT / OPENSSL_ROOT_DIR
+# $env:FFMPEG_ROOT = "C:\deps\ffmpeg"
+# $env:OPUS_ROOT = "C:\deps\opus"
+# $env:OPENSSL_ROOT_DIR = "C:\deps\openssl"
+# cmake --preset windows-msvc-release
+# cmake --build --preset windows-msvc-release
+```
+
+If using dynamically linked FFmpeg/Opus/OpenSSL DLLs from `vcpkg` or manual archives, ensure their `bin` directories are on `PATH` (or copied alongside `build\windows-msvc-release\llgss.exe`) at runtime.
+
 Other available presets in [CMakePresets.json](CMakePresets.json):
 
 | Preset | Purpose |
 | --- | --- |
-| `linux-release` | Optimized streaming binary + HIL benchmark tests |
-| `linux-debug` | Debug build for unit, integration, and E2E tests |
+| `linux-release` | Optimized Linux streaming binary + HIL benchmark tests |
+| `linux-debug` | Debug build for unit, integration, and E2E tests (includes OS-agnostic Windows helper tests) |
 | `linux-asan` | Debug build with AddressSanitizer + UBSan + leak detection |
 | `linux-tsan` | Debug build with ThreadSanitizer (`cmake/tsan_suppressions.txt`) |
-| `windows-msvc-debug` / `windows-msvc-release` | Windows MSVC builds (shared core + synthetic mode) |
+| `windows-msvc-release` | Optimized Windows streaming binary + DXGI/WASAPI HIL test |
+| `windows-msvc-debug` | Debug Windows build for unit and integration tests |
 
 ## Running LLGSS (Linux)
 
@@ -149,14 +192,50 @@ Stream a deterministic 1080p60 NV12 color-bar test pattern with a 440 Hz stereo 
 ```
 Then open `http://127.0.0.1:8080/` in a local browser.
 
-### 5. CLI Reference
+### 5. Running LLGSS (Windows)
+
+Run from the repository root (so the default `web/` directory resolves automatically) or pass `--web-dir`:
+
+```powershell
+# Default: primary monitor, DXGI zero-copy D3D11 + WASAPI loopback audio
+.\build\windows-msvc-release\llgss.exe --profile auto
+
+# Target a specific monitor ID or friendly name
+.\build\windows-msvc-release\llgss.exe --display "\\.\DISPLAY2" --profile auto
+
+# Force CPU NV12 staging fallback (if zero-copy D3D11 encode is unavailable)
+.\build\windows-msvc-release\llgss.exe --force-shm --profile auto
+
+# Override WASAPI render endpoint or disable audio
+.\build\windows-msvc-release\llgss.exe --audio-target "Headphones" --profile auto
+.\build\windows-msvc-release\llgss.exe --no-audio --profile auto
+
+# Synthetic mode (no physical display required)
+.\build\windows-msvc-release\llgss.exe --synthetic --bind 127.0.0.1 --profile auto
+```
+
+**Windows Defender Firewall (LAN-only, elevated PowerShell):**
+Allow incoming TCP signaling (`8080`, `8443`) and WebRTC UDP media (`50000-50031`) on the local subnet only:
+```powershell
+New-NetFirewallRule -DisplayName "LLGSS Signaling (TCP LAN)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8080,8443 -RemoteAddress LocalSubnet -Profile Private
+New-NetFirewallRule -DisplayName "LLGSS WebRTC Media (UDP LAN)" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 50000-50031 -RemoteAddress LocalSubnet -Profile Private
+```
+To remove those rules later:
+```powershell
+Remove-NetFirewallRule -DisplayName "LLGSS Signaling (TCP LAN)","LLGSS WebRTC Media (UDP LAN)"
+```
+
+Find your Windows host's LAN IP with `ipconfig`, then open **`https://<host-lan-ip>:8443/`** (or `http://<host-lan-ip>:8080/`) from your LG webOS TV or browser.
+
+### 6. CLI Reference
 
 ```text
 Usage: llgss [options]
   --synthetic                 Stream synthetic 1080p60 NV12 + 440 Hz stereo audio
-  --force-shm                 Force MemFd/SHM capture path (skip DMA-BUF negotiation)
-  --portal-token-path <path>  Override XDG ScreenCast restore_token path
-  --audio-target <node>       Override PipeWire audio target/monitor node
+  --force-shm                 Force MemFd/SHM or CPU NV12 staging fallback
+  --portal-token-path <path>  Override XDG ScreenCast restore_token path (Linux)
+  --display <id>              Target display output ID/name (Windows DXGI)
+  --audio-target <node>       Override PipeWire node or WASAPI render device
   --no-audio                  Disable desktop audio capture (video-only)
   --web-dir <path>            Static web client directory (default: web)
   --bind <ip>                 Bind address (default: 0.0.0.0)
@@ -165,7 +244,7 @@ Usage: llgss [options]
   --rtc-port-begin <port>     WebRTC UDP port range start (default: 50000)
   --rtc-port-end <port>       WebRTC UDP port range end (default: 50031)
   --profile <id>              auto | 64002a | 4d002a | 42e02a | 42e028 (default: auto)
-  --encoder <name>            auto | nvenc | vaapi | libx264 (default: auto)
+  --encoder <name>            auto | nvenc | vaapi | amf | qsv | libx264 (default: auto)
   --width <px>                Video width (default: 1920)
   --height <px>               Video height (default: 1080)
   --fps <fps>                 Target frame rate (default: 60)
@@ -201,6 +280,22 @@ ctest --preset linux-debug -L "e2e" --output-on-failure
 # 5. Hardware-in-the-Loop (live GPU encode <= 6.0 ms p95 + live Wayland/PipeWire capture)
 ctest --preset linux-release -L "hil" --output-on-failure
 ```
+
+### Windows Verification (Developer PowerShell for VS 2022)
+
+```powershell
+# 1. Unit + Integration (Debug)
+cmake --preset windows-msvc-debug -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+cmake --build --preset windows-msvc-debug
+ctest --preset windows-msvc-debug -L "unit|integration" --output-on-failure
+
+# 2. Hardware-in-the-Loop (live DXGI zero-copy + D3D11 encode <= 6.0 ms p95 + WASAPI loopback)
+cmake --preset windows-msvc-release -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+cmake --build --preset windows-msvc-release
+ctest --preset windows-msvc-release -L "hil" --output-on-failure
+```
+
+`llgss_windows_capture_hil` skips cleanly (exit `77`) on headless Windows hosts without an active display or audio endpoint. On a physical Windows 10/11 desktop, also verify live game capture recovery across **Alt+Tab**, **UAC prompts**, and **resolution/mode switches**, plus **LG webOS TV** playback parity.
 
 ### Latency Benchmark & 30-Minute Soak
 
@@ -253,10 +348,12 @@ LLGSS/
 ├── cmake/                         # Linkage audit script & narrow TSan suppressions
 ├── src/
 │   ├── core/                      # Clock, interfaces, SPSC buffer, histograms, telemetry, bitrate SM, PipelineCoordinator
-│   ├── codec/                     # HardwareProber, FFmpegVideoEncoder (SetBitrate), OpusAudioEncoder, H.264 Annex-B
+│   ├── codec/                     # HardwareProber, FFmpegVideoEncoder (SetBitrate, DRM_PRIME, D3D11), OpusAudioEncoder, H.264 Annex-B
 │   ├── net/                       # WebRtcTransport (RTCP RR observer), SignalingServer (/metrics, /health), TLS cert gen
-│   ├── platform/linux/            # UniqueFd, SPA parser/RGB32->NV12, token store, DMA-BUF fallback, Portal & PipeWire
-│   └── main.cpp                   # Daemon CLI (--synthetic, live Linux capture flags)
+│   ├── platform/
+│   │   ├── linux/                 # UniqueFd, SPA parser/RGB32->NV12, token store, DMA-BUF fallback, Portal & PipeWire
+│   │   └── windows/               # OS-agnostic display selector, recovery SM, WASAPI resampler + WIN32 DXGI/WASAPI adapters
+│   └── main.cpp                   # Daemon CLI (--synthetic, live Linux/Windows capture flags)
 ├── web/                           # Vanilla HTML5/JS WebRTC client (index.html, app.js)
 ├── scripts/linux/                 # Unprivileged-daemon ufw wrappers & systemd user unit example
 ├── spikes/webos_webrtc_probe/     # Phase 0 standalone LG webOS WebRTC validation spike
@@ -270,10 +367,10 @@ LLGSS/
 
 ## Architecture & Target Latency Budget
 
-| Layer | Linux (Implemented) | Windows (Planned Phase 6) |
+| Layer | Linux (Implemented) | Windows (Implemented; MSVC/HIL Pending) |
 | --- | --- | --- |
-| **Video Capture** | XDG Desktop Portal + PipeWire (`DMA-BUF` / `SHM`) | DXGI Desktop Duplication (`ID3D11Texture2D`) |
-| **Audio Capture** | PipeWire monitor sink (48 kHz stereo PCM) | WASAPI Loopback (48 kHz stereo PCM) |
+| **Video Capture** | XDG Desktop Portal + PipeWire (`DMA-BUF` / `SHM`) | DXGI Desktop Duplication (`ID3D11Texture2D` / CPU `NV12`) |
+| **Audio Capture** | PipeWire monitor sink (48 kHz stereo PCM) | WASAPI Loopback (44.1/48/96 kHz → 48 kHz stereo PCM) |
 | **Video Encode** | FFmpeg: `h264_nvenc` / `h264_vaapi` / `libx264` | FFmpeg: `h264_nvenc` / `h264_amf` / `h264_qsv` / `libx264` |
 | **Audio Encode** | `libopus` (48 kHz stereo, 128 kbps, 10 ms) | `libopus` (48 kHz stereo, 128 kbps, 10 ms) |
 | **Transport** | `libdatachannel` (WebRTC UDP/SRTP) + HTTP/WS/HTTPS/WSS | `libdatachannel` (WebRTC UDP/SRTP) + HTTP/WS/HTTPS/WSS |

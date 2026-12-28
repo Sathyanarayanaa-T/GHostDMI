@@ -7,7 +7,7 @@
 
 - **Remote:** `git@github.com:Sathyanarayanaa-T/LLGSS.git` (`origin`, branch `master`)
 - **Workspace:** repository root (run commands from the cloned `LLGSS/` directory)
-- **Stage:** Phase 5 implemented on branch `phase-5-telemetry-recovery-soak` (ready for review/commit/PR before Phase 6).
+- **Stage:** Phase 6 implemented on branch `phase-6-windows-capture-adapter` (Linux gates passed; ready for review and Windows MSVC/HIL verification before Phase 7).
 
 ## File Map (Read On Demand)
 | Path | Purpose | When to read |
@@ -24,9 +24,10 @@
 | `cmake/tsan_suppressions.txt` | Narrow TSan suppression for upstream `libdatachannel` v0.25.0 race | Running `linux-tsan` |
 | `spikes/webos_webrtc_probe/` | Phase 0 standalone LG webOS HTTP/WS + self-signed HTTPS/WSS WebRTC probe | Re-testing TV browser compatibility |
 | `src/core/` | Shared C++20 clock, video/audio interfaces, `NetworkConfig`, `SpscRingBuffer`, `LatencyHistogram`, `TelemetryRegistry`, `BitrateController`, `PipelineCoordinator` | Implementing codecs, telemetry, recovery, or platform adapters |
-| `src/codec/` | `h264_annexb`, `encoder_config`, `HardwareProber`, `FFmpegVideoEncoder` (`SetBitrate`, `DRM_PRIME`), `OpusAudioEncoder`, `ffmpeg_raii.hpp` | Tuning encoding, probing, bitrate updates, or Phase 6 HW frames |
+| `src/codec/` | `h264_annexb`, `encoder_config`, `HardwareProber`, `FFmpegVideoEncoder` (`SetBitrate`, `DRM_PRIME`, `D3D11`), `OpusAudioEncoder`, `ffmpeg_raii.hpp` | Tuning encoding, probing, bitrate updates, or HW frames |
 | `src/net/` | `rtp_timestamp`, `sdp_profile`, `signaling_protocol`, `http_static`, `tls_cert`, `WebRtcTransport` (RTCP RR observer), `SignalingServer` (`/metrics`, `/health`) | Modifying WebRTC transport, TLS, signaling, `/metrics`, or v2 input DC |
 | `src/platform/linux/` | Linux-only `UniqueFd`, `spa_format_parser`, `portal_token_store`, `dmabuf_fallback`, `XdgPortalSession` (`sd-bus`), `PipeWireVideoCapture`, `PipeWireAudioCapture` | Modifying Wayland/Portal capture, DMA-BUF fallback, or desktop audio |
+| `src/platform/windows/` | OS-agnostic `dxgi_display_selector`, `dxgi_recovery_state`, `wasapi_resampler` + `WIN32`-only `DxgiVideoCapture` & `WasapiAudioCapture` | Modifying Windows DXGI/WASAPI capture, recovery, or resampling |
 | `web/` | Zero-dependency HTML5/JS client (`index.html`, `app.js`) with auto-reconnect & HUD | Updating browser/LG webOS streaming UI |
 | `scripts/linux/` | Unprivileged-daemon `ufw` lifecycle helpers (`llgss-firewall.sh`, `run-with-firewall.sh`, `llgss.service.example`) | Running LAN-only TV tests or deploying on Linux |
 | `tests/fakes/` | Headless `SyntheticVideoCapture` (1080p60 NV12 barcode) & `SyntheticAudioCapture` (48 kHz 440 Hz) | Writing unit, integration, or E2E tests |
@@ -69,6 +70,7 @@
 - **E2E (`Playwright`):** Arch `python-playwright` + Chromium installed (`llgss_e2e_webrtc` passes in ~3.5 s). Headless Chromium requires `--disable-features=WebRtcHideLocalIpsWithMdns` for loopback `recvonly` WebRTC. In `benchmark_latency.py`, cold NVENC first-frame warmup drops happen in `t=0..1s` (0 drops steady state); co-located Chromium decode raises `h264_nvenc` `encode_ms_p95` (~9 ms vs 5.3 ms standalone HIL).
 - **Linux capture deps / sandbox:** `libpipewire-0.3` 1.6.12, `libspa-0.2` 0.2, `libsystemd` 262 (`sd-bus`), `libdrm` 2.4.134. Build SPA pods with `spa_pod_builder_push_choice` (no C99 compound literals under `-Wpedantic`). Allow `framerate` `min=0/1` (Wayland portals emit variable `0/1`). Audio needs sample-accurate `pts_us` + burst headroom (`kAudioQueueCapacity=12`, `kMaxPendingAudioFrames=16`) for 1024–2048 sample quanta; client sets `playoutDelayHint`/`jitterBufferTarget=0`. `FFmpegVideoEncoder` imports `AV_PIX_FMT_DRM_PRIME` -> `h264_vaapi` (`libavutil/hwcontext_drm.h` under `#ifdef __linux__`); `h264_nvenc`/`libx264` trigger SHM fallback. In sandboxes `$XDG_RUNTIME_DIR` (`/run/user/$UID`) is unmounted, so `llgss_pipewire_audio_loopback` & `llgss_linux_capture_hil` skip (exit `77`).
 - **Firewall (`ufw`):** Active on dev host; use `scripts/linux/llgss-firewall.sh` (or `run-with-firewall.sh`) to open/close `LLGSS-MANAGED` LAN-only rules for `8080`/`8443` TCP and `50000:50031` UDP. Never run `sudo` inside the C++ daemon.
+- **Windows capture seam:** Pure `llgss_platform_windows_core` (`dxgi_display_selector`, `dxgi_recovery_state`, `wasapi_resampler`) builds/tests on both Linux & Windows; COM/DXGI/D3D11/WASAPI (`d3d11`, `dxgi`, `ole32`, `propsys`, `avrt`, `uuid`) are strictly `WIN32`-gated. `FFmpegVideoEncoder` wraps `D3D11FrameInfo` under `#ifdef _WIN32` (`AV_PIX_FMT_D3D11`, seamless reopen back to NV12 on rejection) with `last_d3d11_rejected()`. Windows MSVC build + `llgss_windows_capture_hil` require a physical Windows 10/11 host.
 
 ## Progress Log
 - `[2026-12-25]` `2644782` — Bootstrapped `LLGSS` repo; added initial `documentations/HLD.tex`.
@@ -79,7 +81,8 @@
 - `[2026-12-25]` `c19e5cc` — **Phase 2** merged to `master` (PR #3, `0f28227`): `src/codec/`, codec unit/integration/HIL tests, `llgss_codec_linkage_audit` (51/51 + HIL `h264_nvenc` p50=3.10ms/p95=4.62ms/p99=5.92ms).
 - `[2026-12-25]` `155af18` — **Phase 3** merged to `master` (PR #4, `a6d82d2`): `src/net/`, `web/`, `src/main.cpp` `--synthetic` daemon, `llgss_net` tests, `test_webrtc_e2e.py` (69/69 debug/asan, 68/69 tsan w/ upstream `libcrypto.so.4`/`usrsctp`).
 - `[2026-12-25]` `87e2aa1` — **Phase 4** merged to `master` (PR #5, `af79386`): Linux `src/platform/linux/` Portal + PipeWire DMA-BUF/Audio, `ea4108c`/`0dbca5e` README & `2262d12` portability fixes.
-- `[2026-12-26]` — **Phase 5** (`phase-5-telemetry-recovery-soak`): Added bounded lock-free `LatencyHistogram`, `TelemetryRegistry` + RFC 8259 `/metrics` JSON serializer, `BitrateController` hysteresis SM, `FFmpegVideoEncoder::SetBitrate()`, `PipelineCoordinator` encoder re-init w/ exponential backoff, `WebRtcTransport` RTCP RR observer + `InjectRtcpStats()`, HUD host metrics polling, `benchmark_latency.py`, unit/fault-injection/HTTP `/metrics` tests. Passed `linux-debug` 103/103 (102 pass + 1 skip), `linux-asan` 103/103 (0 leaks), `linux-tsan` 101/103 (0 LLGSS races; pre-existing `libcrypto.so.4`/`usrsctp` only), `e2e` 2/2 (1 pass + 1 skip), `hil` 2/2 (`h264_nvenc` p50=3.99ms/p95=5.26ms/p99=5.92ms, 1 skip), 15s benchmark smoke (0.0% RSS growth).
+- `[2026-12-26]` `04111f8` — **Phase 5** merged to `master` (PR #6, `a2ede58`): Telemetry `/metrics`, `LatencyHistogram`, `BitrateController`, encoder re-init backoff, HUD polling, `benchmark_latency.py`.
+- `[2026-12-28]` — **Phase 6** (`phase-6-windows-capture-adapter`): Added OS-agnostic `dxgi_display_selector`, `dxgi_recovery_state` (100 ms exp backoff), `wasapi_resampler` (44.1/96->48 kHz + pass-through + downmix), `WIN32`-gated `DxgiVideoCapture` (`ID3D11Texture2D` zero-copy + CPU NV12 staging) & `WasapiAudioCapture` (event-driven loopback), `FFmpegVideoEncoder` `AV_PIX_FMT_D3D11` seam + `--display`, `llgss_windows_unit_tests`, `test_windows_capture_hil.cpp`. Passed `linux-debug` 121/121 (120 pass + 1 skip), `linux-asan` 121/121 (0 leaks), `linux-tsan` 119/121 (0 LLGSS races; pre-existing `libcrypto.so.4+0x233b37` only), `e2e` 2/2, `hil` 2/2 (`h264_nvenc` p50=3.09ms/p95=4.88ms/p99=5.78ms, 1 skip), all 4 linkage audits pass. Windows MSVC + HIL still pending on physical Windows 10/11 host.
 
 ## LG webOS Phase 0 Findings
 - **TLS / Signaling:** Self-signed HTTPS/WSS (`:8443`) works after accepting the TV browser cert prompt. *(Confirm whether plain HTTP/WS `:8080` also works when locking Phase 3 signaling defaults.)*
@@ -88,8 +91,8 @@
 - **Audio & Recovery:** 48 kHz stereo Opus plays cleanly; page reload/reconnect cleans up and recovers without restarting the probe. LG webOS answers `64001f` (High L3.1 send cap) under `level-asymmetry-allowed=1` to our `64002a` offer while `H264ProfileFromLevelId` selects `kHigh` L4.2; keep `disableAutoNegotiation = true` in `BuildRtcConfiguration()`.
 
 ## Current State & Next Steps
-- **Done:** Docs, Phase 0 (`a2ca022`), Phase 1 (`3d70387`), Phase 2 (`c19e5cc`), Phase 3 (`155af18`), Phase 4 (`87e2aa1`), and Phase 5 (`phase-5-telemetry-recovery-soak`, ready for review).
-- **Next:** Run 30-min soak (`benchmark_latency.py --soak` w/ browser/TV), manual LG webOS HUD check (toggle `M`), commit/push/merge Phase 5 PR, then start **Phase 6** (Windows DXGI + WASAPI adapter).
+- **Done:** Docs, Phase 0 (`a2ca022`), Phase 1 (`3d70387`), Phase 2 (`c19e5cc`), Phase 3 (`155af18`), Phase 4 (`87e2aa1`), Phase 5 (`04111f8`), and Phase 6 (`phase-6-windows-capture-adapter`, Linux gates passed; ready for review).
+- **Next:** On a physical Windows 10/11 host run `windows-msvc-debug` + `windows-msvc-release` HIL + live game alt-tab/UAC/LG webOS checklist, commit/push/merge Phase 6 PR, then start **Phase 7** (packaging & CI matrix).
 
 ## Maintenance Rules for Agents
 - Keep this file **under ~100 lines**; summarize/prune stale details instead of appending endlessly.
