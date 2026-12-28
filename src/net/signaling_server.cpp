@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <iostream>
 #include <optional>
 #include <sstream>
 #include <utility>
@@ -81,6 +82,22 @@ std::string ToLowerAscii(std::string_view s) {
     return out;
 }
 
+bool IsVirtualIfaceName(const char* name) noexcept {
+    if (name == nullptr) {
+        return false;
+    }
+    const std::string_view n(name);
+    constexpr std::string_view kPrefixes[] = {
+        "lo", "docker", "veth", "br-", "virbr", "podman", "cni", "flannel", "calico", "zt", "tailscale"
+    };
+    for (const auto p : kPrefixes) {
+        if (n.rfind(p, 0) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::vector<std::string> DetectLanIpv4(bool include_non_rfc1918) {
     std::vector<std::string> ips;
     auto maybe_add = [&](const std::string& ip) {
@@ -101,7 +118,8 @@ std::vector<std::string> DetectLanIpv4(bool include_non_rfc1918) {
         return ips;
     }
     for (ifaddrs* ifa = ifaddr; ifa != nullptr; ifa = ifa->ifa_next) {
-        if (ifa->ifa_addr == nullptr || ifa->ifa_addr->sa_family != AF_INET) {
+        if (ifa->ifa_addr == nullptr || ifa->ifa_addr->sa_family != AF_INET ||
+            IsVirtualIfaceName(ifa->ifa_name)) {
             continue;
         }
         const auto* sa = reinterpret_cast<const sockaddr_in*>(ifa->ifa_addr);
@@ -798,6 +816,8 @@ void SignalingServer::AcceptLoop(std::uintptr_t listen_sock_val, bool is_tls) {
         const std::string peer_ip = (ip_ptr != nullptr) ? std::string(ip_ptr) : std::string();
         if (!core::IsAllowedPeerIpv4(peer_ip, config_.network.lan_only)) {
             rejected_non_lan_peers_.fetch_add(1, std::memory_order_relaxed);
+            std::cerr << "[llgss] rejected non-LAN peer " << peer_ip
+                      << " (pass --allow-non-lan if this is your local Wi-Fi/hotspot)\n";
             CloseSocket(client_sock);
             continue;
         }
