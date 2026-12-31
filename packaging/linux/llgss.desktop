@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=LLGSS
+GenericName=Low-Latency Game Streaming Service
+Comment=Self-hosted WebRTC desktop streamer for LG webOS and browsers
+Exec=llgss --ui
+Icon=llgss
+Terminal=false
+Categories=AudioVideo;Network;Utility;
+Keywords=webrtc;stream;game;screen;cast;

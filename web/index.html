@@ -98,6 +98,55 @@
     .hidden {
       display: none !important;
     }
+
+    .pair-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 14, 22, 0.92);
+      padding: 16px;
+    }
+
+    .pair-card {
+      width: 100%;
+      max-width: 360px;
+      background: #141c2a;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .pair-card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .pair-card p {
+      margin: 0 0 12px;
+      font-size: 14px;
+      color: #b7c4d6;
+    }
+
+    .pair-card input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      font-size: 15px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: #0d131d;
+      color: #f0f4f8;
+      margin-bottom: 10px;
+    }
+
+    .pair-error {
+      color: #ff99a8;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
   </style>
 </head>
 <body>
@@ -126,6 +175,16 @@
   </div>
 
   <button id="unmuteBtn" class="unmute-overlay hidden" type="button">Enable Audio (Click / Enter)</button>
+
+  <div id="pairOverlay" class="pair-overlay hidden" role="dialog" aria-labelledby="pairTitle">
+    <form id="pairForm" class="pair-card">
+      <h2 id="pairTitle">Enter Pairing Token</h2>
+      <p>Enter the pairing token shown on the host PC (or open the full tokenized URL).</p>
+      <input id="pairTokenInput" type="text" autocomplete="off" placeholder="e.g. a1b2c3d4e5f6" aria-label="Pairing token">
+      <div id="pairError" class="pair-error hidden" role="alert"></div>
+      <button type="submit">Connect</button>
+    </form>
+  </div>
 
   <script src="/app.js"></script>
 </body>

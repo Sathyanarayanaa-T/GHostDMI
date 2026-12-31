@@ -27,6 +27,9 @@ struct SignalingServerConfig {
     bool enable_http = true;
     bool enable_tls = true;
     bool allow_port_fallback = false; // If requested port is busy, bind next free port
+    bool require_auth = true;         // Require pairing token for /ws (and non-loopback /metrics)
+    std::string auth_token;           // Optional fixed token; auto-generated if empty & require_auth
+    bool allow_takeover = false;      // If false, reject a second viewer while one is connected
     core::TelemetryRegistry* telemetry = nullptr; // Optional non-owning telemetry source
 };
 
@@ -39,6 +42,9 @@ struct SignalingServerCallbacks {
 
 struct SignalingServerStats {
     uint64_t rejected_non_lan_peers = 0;
+    uint64_t rejected_origin_requests = 0;
+    uint64_t rejected_unauthorized_peers = 0;
+    uint64_t rejected_takeover_attempts = 0;
     uint64_t malformed_messages = 0;
     uint64_t sessions_started = 0;
     uint64_t sessions_closed = 0;
@@ -47,10 +53,10 @@ struct SignalingServerStats {
 
 /// Platform-agnostic embedded HTTP/HTTPS + RFC 6455 WebSocket signaling server.
 ///
-/// - Serves static assets from `web_dir` with strict path-traversal rejection.
-/// - Generates an in-memory self-signed TLS cert via OpenSSL when `enable_tls == true`.
 /// - Enforces `core::IsAllowedPeerIpv4()` on accept when `network.lan_only == true`.
-/// - Supports clean page reload / client reconnect (old WebRtcTransport torn down first).
+/// - Enforces WebSocket `Origin` == `Host` (blocks cross-site WebSocket hijacking).
+/// - Requires a pairing token on `/ws` (and non-loopback `/metrics`) when `require_auth == true`.
+/// - Rejects concurrent session hijacking unless `allow_takeover == true`.
 /// - Never invokes `sudo` or modifies host firewall rules.
 class SignalingServer {
 public:
@@ -60,19 +66,11 @@ public:
     SignalingServer(const SignalingServer&) = delete;
     SignalingServer& operator=(const SignalingServer&) = delete;
 
-    /// Starts HTTP and/or HTTPS listener threads. Returns false if no listener binds.
     [[nodiscard]] bool Start();
-
-    /// Cooperatively shuts down listeners, active WebSocket connections, and peer session.
     void Stop();
 
-    /// Forwards an encoded H.264 packet to the currently connected WebRTC peer (if any).
     [[nodiscard]] bool SendVideoPacket(const core::EncodedPacket& pkt);
-
-    /// Forwards an encoded Opus packet to the currently connected WebRTC peer (if any).
     [[nodiscard]] bool SendAudioPacket(const core::EncodedAudioPacket& pkt);
-
-    /// Injectable RTCP stats hook forwarded to the active `WebRtcTransport` (for testing).
     void InjectRtcpStats(double rtt_ms, double packet_loss_pct);
 
     [[nodiscard]] bool is_running() const noexcept {
@@ -85,25 +83,28 @@ public:
     [[nodiscard]] uint16_t bound_https_port() const noexcept {
         return bound_https_port_.load(std::memory_order_acquire);
     }
+    [[nodiscard]] const std::string& auth_token() const noexcept { return auth_token_; }
+    [[nodiscard]] bool auth_required() const noexcept { return config_.require_auth; }
     [[nodiscard]] const std::vector<std::string>& lan_ips() const noexcept { return lan_ips_; }
     [[nodiscard]] SignalingServerStats Stats() const noexcept;
     [[nodiscard]] const std::string& last_error() const noexcept { return last_error_; }
 
 private:
-    struct ClientConn;
     struct ActiveSession;
 
     void AcceptLoop(std::uintptr_t listen_sock, bool is_tls);
-    void HandleClient(std::shared_ptr<ClientConn> conn);
-    void HandleWebSocket(std::shared_ptr<ClientConn> conn);
-    void HandleHttpRequest(ClientConn& conn, const std::string& raw_head);
+    void HandleClient(std::shared_ptr<class SignalingClientConn> conn);
+    void HandleWebSocket(std::shared_ptr<class SignalingClientConn> conn);
 
+    [[nodiscard]] bool TryInstallSession(std::shared_ptr<ActiveSession> new_session,
+                                         const SignalingClientConn* caller);
     void ReplaceSession(std::shared_ptr<ActiveSession> new_session);
     void ClearSession(const ActiveSession* expected_session);
     void PruneFinishedWorkers();
 
     SignalingServerConfig config_;
     SignalingServerCallbacks callbacks_;
+    std::string auth_token_;
     std::vector<std::string> lan_ips_;
     TlsContextPtr tls_ctx_;
     std::string last_error_;
@@ -121,7 +122,7 @@ private:
     std::shared_ptr<ActiveSession> active_session_;
 
     std::mutex clients_mutex_;
-    std::vector<std::shared_ptr<ClientConn>> active_clients_;
+    std::vector<std::shared_ptr<class SignalingClientConn>> active_clients_;
 
     struct WorkerEntry {
         std::shared_ptr<std::atomic<bool>> done;
@@ -131,6 +132,9 @@ private:
     std::vector<WorkerEntry> workers_;
 
     std::atomic<uint64_t> rejected_non_lan_peers_{0};
+    std::atomic<uint64_t> rejected_origin_requests_{0};
+    std::atomic<uint64_t> rejected_unauthorized_peers_{0};
+    std::atomic<uint64_t> rejected_takeover_attempts_{0};
     std::atomic<uint64_t> malformed_messages_{0};
     std::atomic<uint64_t> sessions_started_{0};
     std::atomic<uint64_t> sessions_closed_{0};

@@ -1,0 +1,186 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version override (e.g. 0.1.0); defaults to tag or CMakeLists.txt VERSION"
+        required: false
+        type: string
+      dry_run:
+        description: "Build and upload artifacts without publishing a GitHub Release"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux-appimage:
+    name: Build Linux AppImage
+    # Note: Ubuntu 22.04 LTS (glibc 2.35) is preferred for widest multi-distro compatibility.
+    # If a future PipeWire API requires newer headers, switch to ubuntu-24.04 and note the glibc floor.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine release version
+        id: ver
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            echo "version=${{ inputs.version }}" >> "${GITHUB_OUTPUT}"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF#refs/tags/v}" >> "${GITHUB_OUTPUT}"
+          else
+            ver="$(awk '/^project\(llgss/ { p=1 } p && /VERSION[[:space:]]+[0-9]/ { print $2; exit }' CMakeLists.txt)"
+            echo "version=${ver}" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git curl file \
+            libssl-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev \
+            libopus-dev libpipewire-0.3-dev libspa-0.2-dev libdrm-dev libsystemd-dev \
+            binutils
+
+      - name: Download linuxdeploy
+        # Uses linuxdeploy so non-system shared libraries (FFmpeg/Opus/OpenSSL) are bundled
+        # for cross-distro portability while host GPU/driver libs remain excluded.
+        run: |
+          curl -fSL -o /tmp/linuxdeploy \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          chmod +x /tmp/linuxdeploy
+          sudo mv /tmp/linuxdeploy /usr/local/bin/linuxdeploy
+
+      - name: Build release binary and package AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          cmake --preset linux-release
+          cmake --build --preset linux-release
+          mkdir -p dist
+          packaging/linux/build-appimage.sh \
+            --build-dir build/linux-release \
+            --appdir build/AppDir \
+            --skip-build \
+            --version "${{ steps.ver.outputs.version }}" \
+            --output "dist/llgss-${{ steps.ver.outputs.version }}-x86_64.AppImage"
+
+      - name: Upload Linux AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: llgss-linux-appimage
+          path: |
+            dist/llgss-*-x86_64.AppImage
+            dist/llgss-*-x86_64.AppImage.sha256
+
+  build-windows-zip:
+    name: Build Windows Portable ZIP
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up MSVC Developer Command Prompt
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Determine release version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ inputs.version }}" -ne "") {
+            "version=${{ inputs.version }}" >> $env:GITHUB_OUTPUT
+          } elseif ($env:GITHUB_REF -like "refs/tags/v*") {
+            "version=$($env:GITHUB_REF -replace '^refs/tags/v','')" >> $env:GITHUB_OUTPUT
+          } else {
+            $txt = Get-Content CMakeLists.txt -Raw
+            if ($txt -match '(?s)project\(llgss\s+.*?VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
+              "version=$($Matches[1])" >> $env:GITHUB_OUTPUT
+            } else {
+              "version=0.1.0" >> $env:GITHUB_OUTPUT
+            }
+          }
+
+      - name: Cache vcpkg installed packages
+        uses: actions/cache@v4
+        with:
+          path: C:\vcpkg\installed
+          key: vcpkg-win-x64-ffmpeg-x264-nvcodec-opus-openssl-pkgconf-v1
+          restore-keys: |
+            vcpkg-win-x64-
+
+      - name: Bootstrap vcpkg and install media/TLS deps
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\vcpkg\vcpkg.exe")) {
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git C:\vcpkg
+            C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+          }
+          C:\vcpkg\vcpkg.exe install ffmpeg[x264,nvcodec]:x64-windows opus:x64-windows openssl:x64-windows pkgconf:x64-windows
+
+      - name: Build release binary and package portable ZIP
+        shell: pwsh
+        run: |
+          cmake --preset windows-msvc-release -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+          cmake --build --preset windows-msvc-release
+          powershell -ExecutionPolicy Bypass -File .\packaging\windows\package-windows.ps1 `
+            -BuildDir .\build\windows-msvc-release `
+            -DllDir C:\vcpkg\installed\x64-windows\bin `
+            -OutDir .\dist `
+            -Version "${{ steps.ver.outputs.version }}"
+
+      - name: Upload Windows portable ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: llgss-windows-x64-portable
+          path: |
+            dist/llgss-*-windows-x64.zip
+            dist/llgss-*-windows-x64.zip.sha256
+
+  publish-release:
+    name: Publish GitHub Release
+    needs:
+      - build-linux-appimage
+      - build-windows-zip
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate unified SHA256SUMS.txt
+        run: |
+          cd release-assets
+          rm -f SHA256SUMS.txt
+          sha256sum llgss-*-x86_64.AppImage llgss-*-windows-x64.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish release (skipped on workflow_dispatch dry_run)
+        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [[ -n "${INPUT_VERSION}" ]]; then
+            TAG="v${INPUT_VERSION}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          gh release create "${TAG}" \
+            release-assets/llgss-*-x86_64.AppImage \
+            release-assets/llgss-*-windows-x64.zip \
+            release-assets/SHA256SUMS.txt \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "LLGSS ${TAG}" \
+            --generate-notes

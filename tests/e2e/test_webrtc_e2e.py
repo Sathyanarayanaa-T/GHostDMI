@@ -28,6 +28,19 @@ def wait_for_health(url: str, timeout_s: float = 10.0) -> None:
     raise RuntimeError(f"Daemon health check did not become ready at {url}")
 
 
+def read_pairing_token(proc: subprocess.Popen, timeout_s: float = 10.0) -> str:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        line = proc.stdout.readline() if proc.stdout else ""
+        if line and "Pairing token:" in line:
+            return line.split("Pairing token:", 1)[1].strip()
+        if proc.poll() is not None:
+            raise RuntimeError(f"Daemon exited early with code {proc.returncode}")
+        if not line:
+            time.sleep(0.05)
+    raise RuntimeError("Timed out waiting for pairing token in daemon output")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", required=True, help="Path to llgss binary")
@@ -75,6 +88,8 @@ def main() -> int:
     try:
         base_url = f"http://127.0.0.1:{http_port}"
         wait_for_health(f"{base_url}/health", timeout_s=10.0)
+        pairing_token = read_pairing_token(proc, timeout_s=5.0)
+        viewer_url = f"{base_url}/?token={pairing_token}"
 
         with sync_playwright() as p:
             browser = p.chromium.launch(
@@ -94,7 +109,7 @@ def main() -> int:
                 )
                 page.on("pageerror", lambda err: page_errors.append(str(err)))
 
-                page.goto(base_url, wait_until="domcontentloaded", timeout=10000)
+                page.goto(viewer_url, wait_until="domcontentloaded", timeout=10000)
 
                 # Wait for ICE connected state.
                 page.wait_for_function(

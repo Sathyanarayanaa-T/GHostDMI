@@ -244,6 +244,7 @@ void PipelineCoordinator::VideoEncodeLoop(std::stop_token st) {
             }
 
             EncodedPacket pkt;
+            const bool frame_is_zero_copy = maybe_frame->is_zero_copy;
             const uint64_t t0 = NowUs();
             const bool encoded = deps_.video_encoder->Encode(*maybe_frame, pkt);
             const uint64_t encode_us = NowUs() - t0;
@@ -257,21 +258,36 @@ void PipelineCoordinator::VideoEncodeLoop(std::stop_token st) {
                 video_packets_encoded_.fetch_add(1, std::memory_order_release);
                 video_packet_queue_.Push(std::move(pkt));
 
+                // Under infinite GOP, dropping an encoded P-frame before RTP packetization
+                // leaves the decoder corrupted without triggering RTCP PLI. Request an IDR
+                // keyframe immediately whenever this queue evicts an older packet.
+                const uint64_t drops_now = video_packet_queue_.dropped_count();
+                const bool packet_dropped = (drops_now > last_pkt_drops);
+                if (packet_dropped) {
+                    deps_.video_encoder->RequestKeyframe();
+                    keyframes_requested_.fetch_add(1, std::memory_order_relaxed);
+                }
+
                 if (deps_.telemetry != nullptr) {
                     deps_.telemetry->RecordEncodeUs(encode_us);
                     deps_.telemetry->AddVideoPacketsEncoded(1);
+                    deps_.telemetry->SetZeroCopyActive(frame_is_zero_copy);
                     if (is_kf) {
                         deps_.telemetry->IncrementIdrCount(1);
                     }
-                    const uint64_t drops_now = video_packet_queue_.dropped_count();
-                    if (drops_now > last_pkt_drops) {
+                    if (packet_dropped) {
                         deps_.telemetry->AddVideoPacketsDropped(drops_now - last_pkt_drops);
-                        last_pkt_drops = drops_now;
                     }
+                }
+                if (packet_dropped) {
+                    last_pkt_drops = drops_now;
                 }
                 dispatch_signal_.Notify();
             } else if (deps_.video_encoder->IsRecoverableError()) {
                 // Recoverable format/DMA-BUF rejection handled by capture fallback; do not re-init.
+                if (deps_.telemetry != nullptr) {
+                    deps_.telemetry->SetZeroCopyActive(false);
+                }
                 consecutive_failures = 0;
             } else {
                 ++consecutive_failures;

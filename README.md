@@ -17,15 +17,17 @@ Linux end-to-end streaming works today (video, desktop audio, A/V sync, telemetr
 | Phase 4 | Linux capture adapter: XDG Desktop Portal (`sd-bus`) + PipeWire (`DMA-BUF` / `SHM`) video & monitor audio | Done |
 | Phase 5 | `/metrics` JSON telemetry endpoint, adaptive bitrate controller, GPU-reset recovery, 30-min soak harness | Done |
 | Phase 6 | Windows capture adapter: DXGI Desktop Duplication (`ID3D11Texture2D`) + WASAPI loopback audio | Implemented (Windows MSVC/HIL pending) |
-| Phase 7 | Cross-distro packaging (AppImage/Flatpak, Windows ZIP) & GitHub Actions CI matrix | Planned |
+| Phase 7 | Cross-distro packaging (AppImage/Flatpak, Windows ZIP) & GitHub Actions CI matrix | Implemented (external runner/clean-distro smoke pending) |
 
 ### What Works Right Now
 - Live Wayland desktop/window screen capture via **XDG Desktop Portal (`ScreenCast`)** with atomic `restore_token` persistence (`~/.local/state/llgss/portal_token`, `0600` perms).
 - **PipeWire** video capture negotiating `DMA-BUF` zero-copy with modifier discovery (`SPA_POD_PROP_FLAG_DONT_FIXATE`) and automatic fallback to `MemFd`/SHM (`BGRx`/`BGRA`/`RGBx`/`RGBA`/`xRGB`/`ARGB` → BT.709 `NV12`).
 - **PipeWire** desktop monitor audio capture at **48 kHz stereo** (`F32`/`S16` → 10 ms `int16_t` PCM blocks with sample-accurate timestamps and burst headroom for 1024–2048 sample quanta) encoded with **Opus** (128 kbps CBR, `OPUS_APPLICATION_RESTRICTED_LOWDELAY`).
 - Runtime hardware encoder probing (**`h264_nvenc` → `h264_vaapi` → `libx264`**) with 0 B-frames, `rc-lookahead=0`, single-frame VBV, infinite GOP (IDR on RTCP PLI), and H.264 SPS `profile-level-id` verification.
-- Embedded **HTTP/WS (`:8080`)** and self-signed **HTTPS/WSS (`:8443`)** signaling server with LAN-only RFC1918 peer filtering and bounded WebRTC UDP port range (`50000–50031`).
-- Zero-dependency HTML5/JS client (`web/`) with full-screen `<video>`, auto-reconnect, low-latency receiver hints (`playoutDelayHint = 0`, `jitterBufferTarget = 0`), and a toggleable HUD (`m` key) showing FPS, jitter-buffer delay, resolution, decoded frames, audio state, negotiated H.264 profile, and live host metrics (`capture_ms_p95`, `encode_ms_p95`, bitrate, encoder, zero-copy status, PLI/IDR).
+- Embedded **HTTP/WS (`:8080`)** and self-signed **HTTPS/WSS (`:8443`)** signaling server with LAN-only RFC1918 peer filtering, WebSocket `Origin == Host` CSWSH blocking, per-run **pairing token authentication** (override with `--auth-token`, disable with `--no-auth`), active-session takeover protection (`--allow-takeover` to opt in), and bounded WebRTC UDP port range (`50000–50031`).
+- Zero-dependency HTML5/JS **viewer client** (`web/index.html`, `web/app.js`) with full-screen `<video>`, pairing-token prompt overlay (auto-filled when opening tokenized URLs), auto-reconnect, low-latency receiver hints (`playoutDelayHint = 0`, `jitterBufferTarget = 0`), and a toggleable HUD (`m` key).
+- Zero-dependency, loopback-only (`127.0.0.1`) **Host Control UI** (`llgss --ui`, `web/control.*`) with Start/Stop streaming, visible copyable pairing token + security toggles, every CLI flag exposed as accessible toggles/inputs, Windows DXGI monitor cards + Linux Wayland portal permission reset, integrated **Firewall & LAN Access** card (`pkexec` on Linux, copyable PowerShell command on Windows), WCAG 2.2 AA pastel styling, inline validation, Undo toast, keyboard shortcuts (`Alt+S`/`Alt+R`), and live latency KPIs.
+- Automatic IDR **keyframe recovery** whenever an encoded video packet is evicted from the bounded queue under infinite GOP, plus **truthful `zero_copy_active`** reporting updated directly from actual encoded frame metadata.
 - Lightweight **`GET /metrics`** JSON telemetry endpoint on both HTTP and HTTPS listeners backed by bounded lock-free histograms (`p50`/`p95`/`p99` for `capture_ms`, `encode_ms`, `packetize_ms`), drop/PLI/IDR/re-init/reconnect counters, bitrate state, zero-copy counts, and RTCP RTT/packet loss (`GET /health` remains unchanged).
 - **Adaptive bitrate controller** with congestion hysteresis wired to RTCP SR/RR feedback and runtime `FFmpegVideoEncoder::SetBitrate()` updates (in-place on `h264_nvenc`, seamless re-open on `libx264`/`h264_vaapi`), plus **automatic encoder re-init** with bounded exponential backoff on fatal encode errors and clean client reconnects without restarting the XDG ScreenCast portal.
 - Headless **`--synthetic`** mode (1080p60 NV12 color-bar barcode + 440 Hz stereo sine wave) and an automated latency/soak validator (`tests/e2e/benchmark_latency.py`).
@@ -241,6 +243,10 @@ Open one of the **`https://...`** or **`http://...`** URLs printed by `llgss.exe
 
 ```text
 Usage: llgss [options]
+  --ui                        Launch local Host Control UI (127.0.0.1 only)
+  --ui-port <port>            Control UI port (default: 18080, 0 = ephemeral)
+  --no-open-browser           Do not auto-open the Control UI in a browser
+  --auto-start                Start streaming immediately when --ui opens
   --synthetic                 Stream synthetic 1080p60 NV12 + 440 Hz stereo audio
   --force-shm                 Force MemFd/SHM or CPU NV12 staging fallback
   --portal-token-path <path>  Override XDG ScreenCast restore_token path (Linux)
@@ -263,6 +269,9 @@ Usage: llgss [options]
   --no-http                   Disable plain HTTP/WS listener
   --lan-only                  Restrict peers to RFC1918 + loopback (default: on)
   --allow-non-lan             Disable LAN-only peer IP filter
+  --auth-token <token>        Set fixed viewer pairing token (default: random per run)
+  --no-auth                   Disable viewer pairing token requirement (not recommended)
+  --allow-takeover            Allow a new viewer to disconnect an active viewer
   --duration-sec <sec>        Optional auto-exit duration (0 = run until signal)
   --help                      Show this help message
 ```
@@ -336,6 +345,71 @@ python3 tests/e2e/benchmark_latency.py \
 - Under `linux-tsan`, `WebRtcLoopbackTest` and `Phase5FaultInjectionTest` may report upstream data races inside uninstrumented OpenSSL 4.x (`libcrypto.so.4`) and bundled `usrsctp`; LLGSS code itself reports zero races.
 - All `*_linkage_audit` tests run `readelf -d` to guarantee `libcuda`, `libnvidia-encode`, and `libnvcuvid` are never hard-linked.
 
+## Packaging, Releases & Prebuilt Binaries
+
+All packaged artifacts ship native binaries only (no Docker runtime containers) and never bundle or hard-link `libcuda`, `libnvidia-encode`, or `libnvcuvid`.
+
+### CMake Install (Self-Contained Prefix)
+
+```bash
+cmake --build --preset linux-release
+cmake --install build/linux-release --prefix /tmp/llgss-stage-test --component llgss
+```
+
+On Linux, `llgss` installs to `<prefix>/bin/llgss`, web client assets to `<prefix>/share/llgss/web/`, firewall helpers to `<prefix>/share/llgss/`, and docs to `<prefix>/share/doc/llgss/`. `ResolveDefaultWebDir()` finds `<prefix>/share/llgss/web/` automatically from any working directory. On Windows, `LLGSS_WINDOWS_PORTABLE_INSTALL=ON` (default) installs a flat portable layout (`llgss.exe` + `web/` + `README.md`).
+
+### Linux AppImage
+
+```bash
+# Stage AppDir and run readelf proprietary linkage audit (works without appimagetool)
+./packaging/linux/build-appimage.sh --build-dir build/linux-release --skip-build --stage-only
+
+# Build full AppImage + .sha256 (requires linuxdeploy or appimagetool on PATH)
+./packaging/linux/build-appimage.sh --build-dir build/linux-release --skip-build
+```
+
+Release AppImages should be built on an **Ubuntu 22.04 LTS (`glibc 2.35`)** baseline when feasible so they run cleanly across Ubuntu LTS, Fedora, and Arch/CachyOS. Install `linuxdeploy` on `PATH` to bundle non-system shared libraries (FFmpeg/Opus); `appimagetool` packs the staged `AppDir` as-is.
+
+### Linux Flatpak
+
+The least-privilege manifest at [packaging/linux/io.github.llgss.LLGSS.yml](packaging/linux/io.github.llgss.LLGSS.yml) requests only `--share=network`, `--socket=wayland`, `--filesystem=xdg-run/pipewire-0`, `--talk-name=org.freedesktop.portal.Desktop`, and `--device=dri` (no root, no `--filesystem=host`).
+
+```bash
+flatpak-builder --user --install --force-clean build/flatpak packaging/linux/io.github.llgss.LLGSS.yml
+flatpak run io.github.llgss.LLGSS --profile auto
+```
+
+Note: Building Flatpak bundles requires network access to download `org.freedesktop.Platform` / `org.freedesktop.Sdk` `24.08`, the `org.freedesktop.Platform.ffmpeg-full` extension, and CMake `FetchContent` sources (`libdatachannel`).
+
+### Windows Portable ZIP
+
+Run from **Developer PowerShell for VS 2022** after building `windows-msvc-release`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\packaging\windows\package-windows.ps1 `
+  -BuildDir .\build\windows-msvc-release `
+  -DllDir C:\vcpkg\installed\x64-windows\bin `
+  -OutDir .\dist
+```
+
+This stages `llgss.exe`, `web/`, `README.md`, `LICENSE` (if present), and required runtime DLLs, refuses to bundle `nvcuda.dll`/`nvEncodeAPI64.dll`/`nvEncodeAPI.dll`/`nvcuvid.dll` (and checks PE imports with `dumpbin.exe` when available), and emits `dist\llgss-<version>-windows-x64.zip` plus a `.sha256` file.
+
+Verify checksum on Windows:
+```powershell
+Get-FileHash .\dist\llgss-*-windows-x64.zip -Algorithm SHA256
+Get-Content .\dist\llgss-*-windows-x64.zip.sha256
+```
+
+### Automated CI & Tag Releases
+
+- **CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)):** Runs on `push` to `master` and every pull request: `firewall-script-check`, `linux-debug` (`unit|integration`, Playwright `e2e`, `readelf -d` linkage audit), `linux-asan`, `linux-tsan`, `linux-release-stage` (install + `AppDir --stage-only` + `/tmp` smoke test), and `windows-msvc` (Debug `unit|integration` + Release portable ZIP artifact).
+- **Releases ([.github/workflows/release.yml](.github/workflows/release.yml)):** Triggered on `v*` tags (or manual `workflow_dispatch` dry-run). Builds and uploads `llgss-<version>-x86_64.AppImage`, `llgss-<version>-windows-x64.zip`, and unified `SHA256SUMS.txt`.
+
+Verify downloads on Linux:
+```bash
+sha256sum -c SHA256SUMS.txt --ignore-missing
+```
+
 ## Troubleshooting & Notes
 
 - **LG webOS shows `profile-level-id=64001f` in logs/HUD:** Expected under `level-asymmetry-allowed=1`. The TV advertises `64001f` (High L3.1) as its send cap while `h264_nvenc`/`libx264` continues encoding `64002a` (High L4.2) 1080p60 cleanly.
@@ -359,6 +433,10 @@ LLGSS/
 ├── CMakeLists.txt
 ├── CMakePresets.json              # linux-{debug,asan,tsan,release}, windows-msvc-*
 ├── cmake/                         # Linkage audit script & narrow TSan suppressions
+├── packaging/
+│   ├── linux/                     # AppImage builder, AppRun, .desktop, SVG icon, Flatpak manifest
+│   └── windows/                   # Portable ZIP PowerShell packager + SHA-256 emitter
+├── .github/workflows/             # CI matrix (ci.yml) & tag release pipeline (release.yml)
 ├── src/
 │   ├── core/                      # Clock, interfaces, SPSC buffer, histograms, telemetry, bitrate SM, PipelineCoordinator
 │   ├── codec/                     # HardwareProber, FFmpegVideoEncoder (SetBitrate, DRM_PRIME, D3D11), OpusAudioEncoder, H.264 Annex-B
@@ -389,15 +467,19 @@ LLGSS/
 | **Transport** | `libdatachannel` (WebRTC UDP/SRTP) + HTTP/WS/HTTPS/WSS | `libdatachannel` (WebRTC UDP/SRTP) + HTTP/WS/HTTPS/WSS |
 | **Client** | Vanilla HTML5/JS (LG webOS / desktop browsers) | Vanilla HTML5/JS (LG webOS / desktop browsers) |
 
-| Pipeline Stage | Target Budget (1080p60 LAN) |
-| --- | --- |
-| Frame Capture (PipeWire / DXGI) | 1.0 – 2.0 ms |
-| Color Conversion (RGB → NV12) | 0.5 – 1.5 ms |
-| Hardware Video Encode (H.264, 0 B-frames, CBR 15–20 Mbps) | 3.0 – 6.0 ms |
-| RTP Packetization & LAN Transit (UDP/SRTP) | 1.0 – 3.0 ms |
-| LG webOS Jitter Buffer + HW Decode | 10.0 – 16.0 ms |
-| TV Display Scanout (Game Mode) | 8.0 – 12.0 ms |
-| **Total Glass-to-Glass Latency** | **23.5 – 40.5 ms** |
+| Pipeline Stage | Target Budget | Measured (Linux, `h264_nvenc`) | Notes |
+| --- | --- | --- | --- |
+| Frame Capture + Vsync Wait | 1.0 – 2.0 ms | Unisolated (~16.7 ms wall) | PipeWire `AcquireFrame` wall time currently includes vsync wait |
+| Color Conversion (RGB → NV12) | 0.5 – 1.5 ms | CPU path (SHM) | NVIDIA/SHM fallback converts on CPU (no CUDA kernel path) |
+| Hardware Video Encode (1080p60) | 3.0 – 6.0 ms | 3.08 / 3.47 / 3.57 ms (p50/p95/p99) | Standalone HIL; ~9–12 ms under SHM + co-located browser decode |
+| RTP Packetization & LAN Transit | 1.0 – 3.0 ms | Sub-ms pkt; RTT varies | Wired Ethernet preferred; Wi-Fi contention adds jitter |
+| LG webOS Jitter Buffer + HW Decode | 10.0 – 16.0 ms | TV-dependent | Client requests `playoutDelayHint=0` / `jitterBufferTarget=0` |
+| TV Display Scanout (Game Mode) | 8.0 – 12.0 ms | Not isolated | Panel/Game Mode dependent |
+| **Total Glass-to-Glass Latency** | **23.5 – 40.5 ms** | **~100 – 150 ms observed** | Gap reflects CPU SHM path, pacing, TV buffering, Wi-Fi, scanout |
+
+## License
+
+MIT License — see [LICENSE](LICENSE).
 
 ## Documentation
 

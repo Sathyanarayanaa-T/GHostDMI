@@ -29,6 +29,7 @@ endif()
 option(LLGSS_BUILD_TESTS "Build LLGSS GoogleTest suites" ON)
 option(LLGSS_BUILD_SPIKES "Build standalone validation spikes" ON)
 option(LLGSS_ENABLE_SYNTHETIC_MODE "Enable --synthetic test streaming mode in llgss daemon" ON)
+option(LLGSS_WINDOWS_PORTABLE_INSTALL "Install flat portable layout on Windows (llgss.exe + web/ at prefix root)" ON)
 option(LLGSS_ENABLE_ASAN "Enable AddressSanitizer" OFF)
 option(LLGSS_ENABLE_UBSAN "Enable UndefinedBehaviorSanitizer" OFF)
 option(LLGSS_ENABLE_TSAN "Enable ThreadSanitizer" OFF)
@@ -233,6 +234,10 @@ target_link_libraries(llgss_codec
 add_library(llgss_net STATIC
     src/net/sdp_profile.cpp
     src/net/signaling_protocol.cpp
+    src/net/signaling_socket.cpp
+    src/net/signaling_http.cpp
+    src/net/control_protocol.cpp
+    src/net/control_server.cpp
     src/net/http_static.cpp
     src/net/tls_cert.cpp
     src/net/webrtc_transport.cpp
@@ -287,6 +292,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         src/platform/linux/spa_format_parser.cpp
         src/platform/linux/portal_token_store.cpp
         src/platform/linux/dmabuf_fallback.cpp
+        src/platform/linux/firewall_manager.cpp
         src/platform/linux/xdg_portal_session.cpp
         src/platform/linux/pipewire_video_capture.cpp
         src/platform/linux/pipewire_audio_capture.cpp
@@ -488,6 +494,8 @@ if(LLGSS_BUILD_TESTS)
     add_executable(llgss_net_unit_tests
         tests/unit/test_rtp_timestamp.cpp
         tests/unit/test_signaling_protocol.cpp
+        tests/unit/test_signaling_http.cpp
+        tests/unit/test_control_protocol.cpp
         tests/unit/test_http_static.cpp
         tests/unit/test_webrtc_config_and_sdp.cpp
     )
@@ -504,6 +512,7 @@ if(LLGSS_BUILD_TESTS)
     add_executable(llgss_net_integration_tests
         tests/integration/test_webrtc_loopback.cpp
         tests/integration/test_phase5_fault_injection.cpp
+        tests/integration/test_control_server.cpp
     )
     target_link_libraries(llgss_net_integration_tests PRIVATE
         llgss_net
@@ -560,6 +569,7 @@ if(LLGSS_BUILD_TESTS)
                 tests/unit/test_spa_format_parser.cpp
                 tests/unit/test_portal_token_store.cpp
                 tests/unit/test_dmabuf_fallback.cpp
+                tests/unit/test_firewall_manager.cpp
                 tests/unit/test_linux_capture_raii.cpp
             )
             target_include_directories(llgss_linux_unit_tests SYSTEM PRIVATE
@@ -656,6 +666,21 @@ if(LLGSS_BUILD_TESTS)
 
         find_program(PYTHON3_EXECUTABLE python3)
         if(PYTHON3_EXECUTABLE)
+            find_program(BASH_EXECUTABLE bash)
+            if(BASH_EXECUTABLE)
+                add_test(
+                    NAME llgss_firewall_scripts
+                    COMMAND ${PYTHON3_EXECUTABLE}
+                        ${CMAKE_SOURCE_DIR}/tests/unit/test_firewall_scripts.py
+                        --scripts-dir ${CMAKE_SOURCE_DIR}/scripts/linux
+                )
+                set_tests_properties(llgss_firewall_scripts PROPERTIES
+                    LABELS "unit"
+                    SKIP_RETURN_CODE 77
+                    TIMEOUT 30
+                )
+            endif()
+
             add_test(
                 NAME llgss_e2e_webrtc
                 COMMAND ${PYTHON3_EXECUTABLE}
@@ -685,6 +710,77 @@ if(LLGSS_BUILD_TESTS)
                 SKIP_RETURN_CODE 77
                 TIMEOUT 30
             )
+
+            add_test(
+                NAME llgss_e2e_control_ui
+                COMMAND ${PYTHON3_EXECUTABLE}
+                    ${CMAKE_SOURCE_DIR}/tests/e2e/test_control_ui_e2e.py
+                    --binary $<TARGET_FILE:llgss>
+                    --web-dir ${CMAKE_SOURCE_DIR}/web
+            )
+            set_tests_properties(llgss_e2e_control_ui PROPERTIES
+                LABELS "e2e"
+                SKIP_RETURN_CODE 77
+                TIMEOUT 45
+            )
         endif()
+    endif()
+endif()
+
+# ------------------------------------------------------------------------------
+# Phase 7 install rules (native self-contained prefix; matches ResolveDefaultWebDir)
+# ------------------------------------------------------------------------------
+include(GNUInstallDirs)
+
+if(WIN32 AND LLGSS_WINDOWS_PORTABLE_INSTALL)
+    install(TARGETS llgss
+        RUNTIME DESTINATION .
+        COMPONENT llgss
+    )
+    install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/web/
+        DESTINATION web
+        COMPONENT llgss
+    )
+    install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/README.md
+        DESTINATION .
+        COMPONENT llgss
+    )
+    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/LICENSE)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/LICENSE
+            DESTINATION .
+            COMPONENT llgss
+        )
+    endif()
+else()
+    install(TARGETS llgss
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+        COMPONENT llgss
+    )
+    install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/web/
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/llgss/web
+        COMPONENT llgss
+    )
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        install(PROGRAMS
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/linux/llgss-firewall.sh
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/linux/run-with-firewall.sh
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/llgss
+            COMPONENT llgss
+        )
+        install(FILES
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/linux/llgss.service.example
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/llgss
+            COMPONENT llgss
+        )
+    endif()
+    install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/README.md
+        DESTINATION ${CMAKE_INSTALL_DOCDIR}
+        COMPONENT llgss
+    )
+    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/LICENSE)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/LICENSE
+            DESTINATION ${CMAKE_INSTALL_DOCDIR}
+            COMPONENT llgss
+        )
     endif()
 endif()

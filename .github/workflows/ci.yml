@@ -1,0 +1,214 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  firewall-script-check:
+    name: Linux Firewall Script Checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell syntax and dry-run safety guards
+        run: |
+          bash -n scripts/linux/llgss-firewall.sh
+          bash -n scripts/linux/run-with-firewall.sh
+          python3 tests/unit/test_firewall_scripts.py --scripts-dir scripts/linux
+
+  linux-debug:
+    name: Linux Debug (Unit + Integration + E2E + Linkage Audit)
+    # ubuntu-24.04 provides PipeWire 1.0+, FFmpeg 6.1, and OpenSSL 3.0.
+    # Release AppImage packaging targets ubuntu-22.04 LTS baseline when feasible for glibc 2.35 portability.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build and runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git \
+            libssl-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev \
+            libopus-dev libpipewire-0.3-dev libspa-0.2-dev libdrm-dev libsystemd-dev \
+            binutils python3 python3-pip
+
+      - name: Install Playwright Chromium for E2E
+        run: |
+          python3 -m pip install --break-system-packages playwright
+          python3 -m playwright install chromium
+          python3 -m playwright install-deps chromium
+
+      - name: Configure and build linux-debug
+        run: |
+          cmake --preset linux-debug
+          cmake --build --preset linux-debug
+
+      - name: Run unit and integration tests
+        run: ctest --preset linux-debug -L "unit|integration" --output-on-failure
+
+      - name: Run Playwright E2E and /metrics smoke
+        run: ctest --preset linux-debug -L "e2e" --output-on-failure
+
+      - name: Enforce no hard-linked proprietary GPU libraries
+        run: |
+          cmake -DREADELF="$(command -v readelf)" \
+                -DBINARY="build/linux-debug/llgss" \
+                -P cmake/CheckNoProprietaryLinkage.cmake
+
+  linux-asan:
+    name: Linux ASan + UBSan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git \
+            libssl-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev \
+            libopus-dev libpipewire-0.3-dev libspa-0.2-dev libdrm-dev libsystemd-dev \
+            binutils
+
+      - name: Configure and build linux-asan
+        run: |
+          cmake --preset linux-asan
+          cmake --build --preset linux-asan
+
+      - name: Run unit and sanitizer tests
+        run: ctest --preset linux-asan -L "unit|sanitizer" --output-on-failure
+
+  linux-tsan:
+    name: Linux TSan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git \
+            libssl-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev \
+            libopus-dev libpipewire-0.3-dev libspa-0.2-dev libdrm-dev libsystemd-dev \
+            binutils
+
+      - name: Configure and build linux-tsan
+        run: |
+          cmake --preset linux-tsan
+          cmake --build --preset linux-tsan
+
+      - name: Run unit and sanitizer tests (narrow libdatachannel suppression only)
+        # Note: live DTLS/SCTP loopback tests can surface upstream uninstrumented
+        # OpenSSL (libcrypto.so.4 on rolling distros) or bundled usrsctp races.
+        # Do NOT broaden cmake/tsan_suppressions.txt silently to mask failures.
+        run: ctest --preset linux-tsan -L "unit|sanitizer" --output-on-failure
+
+  linux-release-stage:
+    name: Linux Release Install & AppDir Stage Check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git \
+            libssl-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev \
+            libopus-dev libpipewire-0.3-dev libspa-0.2-dev libdrm-dev libsystemd-dev \
+            binutils python3
+
+      - name: Configure and build linux-release
+        run: |
+          cmake --preset linux-release
+          cmake --build --preset linux-release
+
+      - name: Install into staging prefix and smoke-test from /tmp
+        run: |
+          cmake --install build/linux-release --prefix /tmp/llgss-stage-test --component llgss
+          test -x /tmp/llgss-stage-test/bin/llgss
+          test -f /tmp/llgss-stage-test/share/llgss/web/index.html
+          test -x /tmp/llgss-stage-test/share/llgss/llgss-firewall.sh
+          cd /tmp
+          /tmp/llgss-stage-test/bin/llgss --synthetic --bind 127.0.0.1 --http-port 0 --https-port 0 --duration-sec 1
+
+      - name: Stage AppDir and audit linkage
+        run: |
+          packaging/linux/build-appimage.sh \
+            --build-dir build/linux-release \
+            --appdir build/AppDir \
+            --skip-build \
+            --stage-only
+          cd /tmp
+          "${GITHUB_WORKSPACE}/build/AppDir/AppRun" --synthetic --bind 127.0.0.1 --http-port 0 --https-port 0 --duration-sec 1
+
+  windows-msvc:
+    name: Windows MSVC (Debug Tests + Release Portable ZIP)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up MSVC Developer Command Prompt
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Cache vcpkg installed packages
+        uses: actions/cache@v4
+        with:
+          path: C:\vcpkg\installed
+          key: vcpkg-win-x64-ffmpeg-x264-nvcodec-opus-openssl-pkgconf-v1
+          restore-keys: |
+            vcpkg-win-x64-
+
+      - name: Bootstrap vcpkg and install media/TLS deps
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\vcpkg\vcpkg.exe")) {
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git C:\vcpkg
+            C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+          }
+          C:\vcpkg\vcpkg.exe install ffmpeg[x264,nvcodec]:x64-windows opus:x64-windows openssl:x64-windows pkgconf:x64-windows
+
+      - name: Configure and build windows-msvc-debug
+        shell: pwsh
+        run: |
+          cmake --preset windows-msvc-debug -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+          cmake --build --preset windows-msvc-debug
+
+      - name: Run Windows unit and integration tests
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\vcpkg\installed\x64-windows\bin;$env:PATH"
+          ctest --preset windows-msvc-debug -L "unit|integration" --output-on-failure
+
+      - name: Configure and build windows-msvc-release
+        shell: pwsh
+        run: |
+          cmake --preset windows-msvc-release -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+          cmake --build --preset windows-msvc-release
+
+      - name: Package portable Windows ZIP and verify checksum
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File .\packaging\windows\package-windows.ps1 `
+            -BuildDir .\build\windows-msvc-release `
+            -DllDir C:\vcpkg\installed\x64-windows\bin `
+            -OutDir .\dist
+
+      - name: Upload Windows portable ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: llgss-windows-x64-portable
+          path: |
+            dist/llgss-*-windows-x64.zip
+            dist/llgss-*-windows-x64.zip.sha256

@@ -267,13 +267,17 @@ public:
 };
 \end{lstlisting}
 
-\subsection{Runtime Hardware Probing \& Older NVENC Fallback}
-To prevent crashes on older NVIDIA drivers or non-NVIDIA systems, the encoder factory dynamically probes backends in priority order at startup:
+\subsection{Runtime Hardware Probing \& Encoder Fallback}
+To prevent crashes on older drivers or non-NVIDIA systems without hard-linking proprietary SDKs, the encoder factory probes backends exclusively through FFmpeg (\texttt{libavcodec}) in priority order at startup (never calling \texttt{libnvidia-encode.so.1} or \texttt{nvEncodeAPI64.dll} directly):
 \begin{enumerate}
-    \item \textbf{NVENC:} Dynamically load \texttt{libnvidia-encode.so.1} (Linux) or \texttt{nvEncodeAPI64.dll} (Windows). Query supported preset GUIDs and disable B-frames, lookahead, and spatial AQ if unsupported by the GPU generation.
-    \item \textbf{Vendor Hardware Fallback:} Probe \texttt{h264\_vaapi} (Linux AMD/Intel via Mesa) or \texttt{h264\_amf} / \texttt{h264\_qsv} (Windows).
-    \item \textbf{Software Fallback:} Fall back to \texttt{libx264} with \texttt{-preset ultrafast -tune zerolatency} so the service remains functional on any hardware.
+    \item \textbf{NVENC (\texttt{h264\_nvenc}):} FFmpeg loads the driver runtime dynamically on demand. LLGSS disables B-frames and lookahead, and retries with reduced low-latency option sets if an older GPU/driver rejects a flag.
+    \item \textbf{Vendor Hardware Fallback:} Probes \texttt{h264\_vaapi} (Linux AMD/Intel via Mesa, supporting \texttt{AV\_PIX\_FMT\_DRM\_PRIME} zero-copy import) or \texttt{h264\_amf} / \texttt{h264\_qsv} (Windows).
+    \item \textbf{Software Fallback:} Falls back to \texttt{libx264} with \texttt{preset=ultrafast}, \texttt{tune=zerolatency}, and explicit \texttt{x264-params} so the SPS \texttt{profile-level-id} matches the negotiated WebRTC SDP offer.
 \end{enumerate}
+
+\textbf{Color Conversion Implementation Note:} On Linux \texttt{MemFd}/SHM fallback (including NVIDIA \texttt{h264\_nvenc}, which does not consume Wayland \texttt{DRM\_PRIME} descriptors directly) and on Windows CPU staging fallback, RGB$\rightarrow$NV12 conversion currently runs on the \textbf{CPU} (scalar BT.709 helper / \texttt{libswscale}), \textbf{not} via CUDA kernels. True GPU zero-copy paths are currently limited to \texttt{DMA-BUF $\rightarrow$ h264\_vaapi} (Linux) and \texttt{ID3D11Texture2D $\rightarrow$ AV\_PIX\_FMT\_D3D11} (Windows).
+
+\textbf{Queueing \& Drop Recovery Note:} At 60 FPS (16.67 ms per frame), a short mutex-protected queue would also easily meet the latency budget with simpler code; the repository retains a small, cache-line-aligned, TSan-verified lock-free \texttt{SpscRingBuffer} (capacity 1--2) to avoid any producer blocking. Because the GOP is infinite, any eviction from the encoded-video packet queue immediately calls \texttt{RequestKeyframe()} so the decoder does not stall on a missing reference frame.
 
 \subsection{Encoder Tuning Parameters (1080p60 Low-Latency)}
 \begin{table}[h!]
@@ -294,30 +298,34 @@ Audio Codec & Opus 48 kHz, 128 kbps, 10--20 ms & Ultra-low algorithmic delay ($\
 \end{tabularx}
 \end{table}
 
-\section{End-to-End Latency Budget}
+\section{End-to-End Latency Budget: Target vs.\ Measured}
 
-At 60 FPS, one frame interval is 16.67 ms. To achieve responsive gameplay, the system targets a total glass-to-glass LAN latency under 40 ms (excluding TV panel post-processing; the TV must be in \textbf{Game Mode}).
+At 60 FPS, one frame interval is 16.67 ms. The table below distinguishes the original \textbf{target design budget} from \textbf{actual measured values} observed on the Linux development host (NVIDIA \texttt{h264\_nvenc}, 1080p60).
 
 \begin{table}[h!]
 \centering
 \small
-\begin{tabularx}{\textwidth}{l l X}
+\begin{tabularx}{\textwidth}{l l l X}
 \toprule
-\textbf{Pipeline Stage} & \textbf{Target Budget} & \textbf{Notes / Optimization} \\
+\textbf{Pipeline Stage} & \textbf{Target Budget} & \textbf{Measured (Linux)} & \textbf{Gap Explanation / Status} \\
 \midrule
-1. Frame Capture (PipeWire / DXGI) & 1.0 -- 2.0 ms & Zero-copy GPU texture handle acquisition. \\
-2. Color Conversion (RGB $\rightarrow$ NV12) & 0.5 -- 1.5 ms & Executed on GPU (CUDA / VA-API / D3D11 Video Processor). \\
-3. Hardware Video Encode (1080p) & 3.0 -- 6.0 ms & Single-frame VBV, 0 B-frames, low-latency NVENC/VA-API. \\
-4. RTP Packetization \& LAN Transit & 1.0 -- 3.0 ms & Wired Ethernet or 5 GHz Wi-Fi; UDP SRTP. \\
-5. LG webOS Jitter Buffer + HW Decode & 10.0 -- 16.0 ms & Browser WebRTC jitter buffer + SoC H.264 decoder. \\
-6. TV Display Scanout (Game Mode) & 8.0 -- 12.0 ms & Hardware-dependent; disable TV motion smoothing. \\
+1. Capture + Vsync Wait & 1.0 -- 2.0 ms & \textit{Unisolated} ($\approx$16.7 ms wall) & PipeWire \texttt{AcquireFrame} wall time currently includes vsync wait; work-only timing is wired only in \texttt{SyntheticVideoCapture}. \\
+2. Color Conv.\ (RGB$\rightarrow$NV12) & 0.5 -- 1.5 ms & CPU path (SHM) & On NVIDIA, PipeWire falls back to SHM and converts RGB$\rightarrow$NV12 on the CPU (no CUDA kernel path). \\
+3. Video Encode (1080p60) & 3.0 -- 6.0 ms & 3.08 / 3.47 / 3.57 ms (p50/p95/p99) & Standalone \texttt{h264\_nvenc} HIL meets target; rises to $\approx$9--12 ms under SHM upload + co-located browser decode. \\
+4. Packetize \& LAN Transit & 1.0 -- 3.0 ms & Sub-ms pkt; RTT var. & Wi-Fi contention and router buffering dominate outside wired Ethernet. \\
+5. Jitter Buffer + HW Decode & 10.0 -- 16.0 ms & \textit{TV-dependent} & Client requests \texttt{playoutDelayHint=0} / \texttt{jitterBufferTarget=0}; TV browser may enforce its own floor. \\
+6. TV Display Scanout & 8.0 -- 12.0 ms & \textit{Not isolated} & Panel/Game Mode dependent; outside host telemetry. \\
 \midrule
-\textbf{Total Glass-to-Glass Latency} & \textbf{23.5 -- 40.5 ms} & \textbf{1.5 to 2.5 frames at 60 FPS.} \\
+\textbf{Total Glass-to-Glass} & \textbf{23.5 -- 40.5 ms} & \textbf{$\approx$100 -- 150 ms obs.} & Gap comes from CPU SHM path on NVIDIA, PipeWire pacing, TV WebRTC decode buffering, Wi-Fi jitter, and scanout. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\section{Reliability, Failure Modes \& Observability}
+\section{Security, Reliability, Failure Modes \& Observability}
+
+\textbf{Signaling Security (v1 Hardening):} Signaling enforces (1) RFC1918/loopback peer filtering when \texttt{--lan-only} is enabled, (2) WebSocket \texttt{Origin == Host} verification to block cross-site WebSocket hijacking (CSWSH), (3) a random per-run pairing token required on \texttt{/ws} and non-loopback \texttt{/metrics} (override with \texttt{--auth-token} or disable with \texttt{--no-auth}), and (4) rejection of concurrent viewers (\texttt{409 Conflict}) unless \texttt{--allow-takeover} is set. The Host Control UI binds strictly to \texttt{127.0.0.1} with per-process CSRF protection and strict CSP.
+
+\textbf{Truthful Observability:} The host exposes \texttt{/metrics} (p50/p95/p99 capture/encode/packetize latency, drops, bitrate, RTCP RTT/loss). The \texttt{zero\_copy\_active} gauge is updated exclusively from the actual encoded \texttt{GpuFrame::is\_zero\_copy} flag rather than the requested mode name, so fallback states stay accurate across viewer reconnects.
 
 \begin{table}[h!]
 \centering
