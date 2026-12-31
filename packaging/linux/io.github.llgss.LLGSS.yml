@@ -1,0 +1,45 @@
+id: io.github.llgss.LLGSS
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: llgss
+
+# Least-privilege desktop streaming permissions:
+# - No root, no --filesystem=host, no --socket=system-bus.
+# - ScreenCast runs through org.freedesktop.portal.Desktop.
+# - PipeWire audio/video uses xdg-run/pipewire-0.
+# - Hardware encoding (VA-API/Mesa) uses /dev/dri.
+# - Optional H.264 codec acceleration extension: org.freedesktop.Platform.ffmpeg-full.
+finish-args:
+  - --share=network
+  - --socket=wayland
+  - --filesystem=xdg-run/pipewire-0
+  - --talk-name=org.freedesktop.portal.Desktop
+  - --device=dri
+
+add-extensions:
+  org.freedesktop.Platform.ffmpeg-full:
+    directory: lib/ffmpeg
+    version: '24.08'
+    add-ld-path: .
+    no-autodownload: false
+
+modules:
+  - name: llgss
+    buildsystem: cmake-ninja
+    build-options:
+      # FetchContent downloads libdatachannel during configure when not vendored.
+      # For fully offline builds, vendor third-party sources into the manifest first.
+      env:
+        CMAKE_BUILD_TYPE: Release
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DLLGSS_BUILD_TESTS=OFF
+      - -DLLGSS_BUILD_SPIKES=OFF
+      - -DLLGSS_ENABLE_SYNTHETIC_MODE=ON
+    sources:
+      - type: dir
+        path: ../..
+    post-install:
+      - install -Dm644 packaging/linux/llgss.desktop /app/share/applications/io.github.llgss.LLGSS.desktop
+      - install -Dm644 packaging/linux/llgss.svg /app/share/icons/hicolor/scalable/apps/io.github.llgss.LLGSS.svg

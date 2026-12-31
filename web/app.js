@@ -6,6 +6,10 @@
   var toggleHudBtn = document.getElementById("toggleHudBtn");
   var keyframeBtn = document.getElementById("keyframeBtn");
   var unmuteBtn = document.getElementById("unmuteBtn");
+  var pairOverlay = document.getElementById("pairOverlay");
+  var pairForm = document.getElementById("pairForm");
+  var pairTokenInput = document.getElementById("pairTokenInput");
+  var pairError = document.getElementById("pairError");
 
   var statWs = document.getElementById("statWs");
   var statIce = document.getElementById("statIce");
@@ -115,11 +119,37 @@
     unmuteBtn.classList.add("hidden");
   }
 
+  function getPairingToken() {
+    var params = new URLSearchParams(window.location.search);
+    return (params.get("token") || "").trim();
+  }
+
+  var pairingToken = getPairingToken();
+
+  function showPairingPrompt(msg) {
+    if (!pairOverlay) {
+      return;
+    }
+    pairOverlay.classList.remove("hidden");
+    if (pairError) {
+      if (msg) {
+        pairError.textContent = msg;
+        pairError.classList.remove("hidden");
+      } else {
+        pairError.classList.add("hidden");
+      }
+    }
+    if (pairTokenInput) {
+      pairTokenInput.focus();
+    }
+  }
+
   function pollHostMetrics() {
     if (!hud || hud.classList.contains("hidden") || typeof fetch !== "function") {
       return;
     }
-    fetch("/metrics", { cache: "no-store" }).then(function (resp) {
+    var metricsUrl = "/metrics" + (pairingToken ? "?token=" + encodeURIComponent(pairingToken) : "");
+    fetch(metricsUrl, { cache: "no-store" }).then(function (resp) {
       if (!resp || !resp.ok) {
         return null;
       }
@@ -350,7 +380,8 @@
       return;
     }
     var proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    var url = proto + "//" + window.location.host + "/ws";
+    var url = proto + "//" + window.location.host + "/ws" +
+      (pairingToken ? "?token=" + encodeURIComponent(pairingToken) : "");
     setText(statWs, "connecting");
 
     try {
@@ -392,10 +423,14 @@
       }
     };
 
-    ws.onclose = function () {
+    ws.onclose = function (event) {
       setText(statWs, "closed");
       cleanupPeer();
       ws = null;
+      if (event && event.code === 1006 && !pairingToken) {
+        showPairingPrompt("A pairing token is required to connect to this host.");
+        return;
+      }
       scheduleReconnect();
     };
 
@@ -447,6 +482,28 @@
       ws = null;
     }
   });
+
+  if (pairForm) {
+    pairForm.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var tok = (pairTokenInput ? pairTokenInput.value : "").trim();
+      if (!tok) {
+        showPairingPrompt("Enter a pairing token.");
+        return;
+      }
+      pairingToken = tok;
+      if (pairOverlay) {
+        pairOverlay.classList.add("hidden");
+      }
+      if (window.history && window.history.replaceState) {
+        var u = new URL(window.location.href);
+        u.searchParams.set("token", tok);
+        window.history.replaceState({}, "", u.toString());
+      }
+      reconnectDelayMs = 1000;
+      connect();
+    });
+  }
 
   if (hud && !hud.classList.contains("hidden")) {
     startMetricsPolling();

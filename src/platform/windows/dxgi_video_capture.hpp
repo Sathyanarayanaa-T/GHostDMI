@@ -6,12 +6,17 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <vector>
 
 #include "core/video_types.hpp"
 #include "platform/windows/dxgi_display_selector.hpp"
 #include "platform/windows/dxgi_recovery_state.hpp"
 
 namespace llgss::platform::win_cap {
+
+/// Enumerates attached/available DXGI outputs for display selection UI.
+/// Returns an empty vector on non-Windows hosts or if DXGI initialization fails.
+[[nodiscard]] std::vector<DisplayDescriptor> EnumerateDxgiDisplays();
 
 struct DxgiVideoCaptureOptions {
     std::string display_id;          // Output name/ID (empty = primary display)

@@ -182,6 +182,7 @@ def main() -> int:
             str(http_port),
             "--no-tls",
             "--lan-only",
+            "--no-auth",
             "--web-dir",
             args.web_dir,
             "--encoder",

@@ -189,4 +189,110 @@ TEST(PipelineCoordinatorTest, VideoOnlyPipelineShutsDownCleanly) {
     EXPECT_EQ(video_cap.active_count(), 0u);
 }
 
+TEST(PipelineCoordinatorTest, EncodedPacketDropRequestsKeyframe) {
+    llgss::fakes::SyntheticVideoCapture video_cap(false);
+    StubVideoEncoder video_enc;
+    std::atomic<bool> block_dispatch{true};
+    std::atomic<bool> dispatch_entered{false};
+    std::atomic<uint64_t> dispatched{0};
+
+    llgss::core::PipelineConfig cfg;
+    cfg.display = {"synthetic-0", 320, 240, 60};
+    cfg.capture_timeout_ms = 5;
+
+    llgss::core::PipelineDependencies deps;
+    deps.video_capture = &video_cap;
+    deps.video_encoder = &video_enc;
+    deps.on_video_packet = [&](llgss::core::EncodedPacket&&) {
+        dispatch_entered.store(true, std::memory_order_release);
+        while (block_dispatch.load(std::memory_order_acquire)) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        dispatched.fetch_add(1, std::memory_order_release);
+    };
+
+    llgss::core::PipelineCoordinator coordinator(cfg, deps);
+    ASSERT_TRUE(coordinator.Start());
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (dispatch_entered.load(std::memory_order_acquire) &&
+            coordinator.Stats().video_packets_dropped >= 1) {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+
+    block_dispatch.store(false, std::memory_order_release);
+    const auto stats = coordinator.Stats();
+    coordinator.Stop();
+
+    EXPECT_GE(stats.video_packets_dropped, 1u);
+    EXPECT_GE(stats.keyframes_requested, 1u);
+    EXPECT_GE(video_enc.keyframes_emitted(), 1u);
+}
+
+class ToggleZeroCopyCapture final : public llgss::core::IVideoCapture {
+public:
+    bool Initialize(const llgss::core::DisplayTarget&) override { return true; }
+    bool AcquireFrame(llgss::core::GpuFrame& out_frame, uint32_t) override {
+        const uint64_t id = frame_id_.fetch_add(1, std::memory_order_relaxed);
+        out_frame.frame_id = id;
+        out_frame.width = 64;
+        out_frame.height = 64;
+        out_frame.is_zero_copy = zero_copy_.load(std::memory_order_acquire);
+        out_frame.format = out_frame.is_zero_copy
+                               ? llgss::core::PixelFormat::kDmaBuf
+                               : llgss::core::PixelFormat::kNv12;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        return true;
+    }
+    void ReleaseFrame(const llgss::core::GpuFrame&) override {}
+    void Stop() noexcept override {}
+    void SetZeroCopy(bool enabled) noexcept {
+        zero_copy_.store(enabled, std::memory_order_release);
+    }
+
+private:
+    std::atomic<bool> zero_copy_{true};
+    std::atomic<uint64_t> frame_id_{0};
+};
+
+TEST(PipelineCoordinatorTest, ZeroCopyActiveReflectsActualEncodedFrameMode) {
+    ToggleZeroCopyCapture video_cap;
+    StubVideoEncoder video_enc;
+    llgss::core::TelemetryRegistry telemetry;
+    // Start misleadingly false, then flip to true on real zero-copy frame, then back to false.
+    telemetry.SetZeroCopyActive(false);
+
+    llgss::core::PipelineConfig cfg;
+    cfg.display = {"toggle-0", 64, 64, 60};
+    cfg.capture_timeout_ms = 5;
+
+    llgss::core::PipelineDependencies deps;
+    deps.video_capture = &video_cap;
+    deps.video_encoder = &video_enc;
+    deps.telemetry = &telemetry;
+
+    llgss::core::PipelineCoordinator coordinator(cfg, deps);
+    ASSERT_TRUE(coordinator.Start());
+
+    const auto d1 = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (!telemetry.Snapshot().zero_copy_active && std::chrono::steady_clock::now() < d1) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    EXPECT_TRUE(telemetry.Snapshot().zero_copy_active);
+
+    video_cap.SetZeroCopy(false);
+    const auto d2 = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (telemetry.Snapshot().zero_copy_active && std::chrono::steady_clock::now() < d2) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    EXPECT_FALSE(telemetry.Snapshot().zero_copy_active);
+    EXPECT_GT(telemetry.Snapshot().zero_copy_frames, 0u);
+    EXPECT_GT(telemetry.Snapshot().shm_fallback_frames, 0u);
+
+    coordinator.Stop();
+}
+
 } // namespace

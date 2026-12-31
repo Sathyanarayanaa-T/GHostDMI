@@ -152,6 +152,53 @@ std::string FormatHr(const char* op, HRESULT hr) {
     return std::string(buf);
 }
 
+std::vector<DisplayDescriptor> EnumerateOutputsFromFactory(IDXGIFactory1* factory) {
+    std::vector<DisplayDescriptor> descriptors;
+    if (factory == nullptr) {
+        return descriptors;
+    }
+    for (UINT ai = 0;; ++ai) {
+        ComPtr<IDXGIAdapter1> cur_adapter;
+        HRESULT hr = factory->EnumAdapters1(ai, &cur_adapter);
+        if (hr == DXGI_ERROR_NOT_FOUND) {
+            break;
+        }
+        if (FAILED(hr) || !cur_adapter) {
+            continue;
+        }
+        for (UINT oi = 0;; ++oi) {
+            ComPtr<IDXGIOutput> cur_output;
+            hr = cur_adapter->EnumOutputs(oi, &cur_output);
+            if (hr == DXGI_ERROR_NOT_FOUND) {
+                break;
+            }
+            if (FAILED(hr) || !cur_output) {
+                continue;
+            }
+            DXGI_OUTPUT_DESC desc{};
+            if (FAILED(cur_output->GetDesc(&desc))) {
+                continue;
+            }
+            const LONG w = desc.DesktopCoordinates.right - desc.DesktopCoordinates.left;
+            const LONG h = desc.DesktopCoordinates.bottom - desc.DesktopCoordinates.top;
+
+            DisplayDescriptor d{};
+            d.id = WideToUtf8(desc.DeviceName);
+            d.friendly_name = d.id;
+            d.adapter_index = ai;
+            d.output_index = oi;
+            d.desktop_left = static_cast<int32_t>(desc.DesktopCoordinates.left);
+            d.desktop_top = static_cast<int32_t>(desc.DesktopCoordinates.top);
+            d.width = (w > 0) ? AlignEvenDimension(static_cast<uint32_t>(w)) : 0U;
+            d.height = (h > 0) ? AlignEvenDimension(static_cast<uint32_t>(h)) : 0U;
+            d.is_primary = (desc.DesktopCoordinates.left == 0 && desc.DesktopCoordinates.top == 0);
+            d.is_attached = (desc.AttachedToDesktop != FALSE);
+            descriptors.push_back(std::move(d));
+        }
+    }
+    return descriptors;
+}
+
 } // namespace
 
 struct DxgiVideoCapture::Impl {
@@ -383,48 +430,7 @@ struct DxgiVideoCapture::Impl {
             return false;
         }
 
-        std::vector<DisplayDescriptor> descriptors;
-        for (UINT ai = 0;; ++ai) {
-            ComPtr<IDXGIAdapter1> cur_adapter;
-            hr = factory->EnumAdapters1(ai, &cur_adapter);
-            if (hr == DXGI_ERROR_NOT_FOUND) {
-                break;
-            }
-            if (FAILED(hr) || !cur_adapter) {
-                continue;
-            }
-
-            for (UINT oi = 0;; ++oi) {
-                ComPtr<IDXGIOutput> cur_output;
-                hr = cur_adapter->EnumOutputs(oi, &cur_output);
-                if (hr == DXGI_ERROR_NOT_FOUND) {
-                    break;
-                }
-                if (FAILED(hr) || !cur_output) {
-                    continue;
-                }
-
-                DXGI_OUTPUT_DESC desc{};
-                if (FAILED(cur_output->GetDesc(&desc))) {
-                    continue;
-                }
-                const LONG w = desc.DesktopCoordinates.right - desc.DesktopCoordinates.left;
-                const LONG h = desc.DesktopCoordinates.bottom - desc.DesktopCoordinates.top;
-
-                DisplayDescriptor d{};
-                d.id = WideToUtf8(desc.DeviceName);
-                d.friendly_name = d.id;
-                d.adapter_index = ai;
-                d.output_index = oi;
-                d.desktop_left = static_cast<int32_t>(desc.DesktopCoordinates.left);
-                d.desktop_top = static_cast<int32_t>(desc.DesktopCoordinates.top);
-                d.width = (w > 0) ? AlignEvenDimension(static_cast<uint32_t>(w)) : 0U;
-                d.height = (h > 0) ? AlignEvenDimension(static_cast<uint32_t>(h)) : 0U;
-                d.is_primary = (desc.DesktopCoordinates.left == 0 && desc.DesktopCoordinates.top == 0);
-                d.is_attached = (desc.AttachedToDesktop != FALSE);
-                descriptors.push_back(std::move(d));
-            }
-        }
+        std::vector<DisplayDescriptor> descriptors = EnumerateOutputsFromFactory(factory.Get());
 
         const DisplaySelectionResult sel = SelectDisplayTarget(descriptors, requested_id);
         if (!sel.found) {
@@ -1003,6 +1009,14 @@ DxgiVideoStats DxgiVideoCapture::Stats() const {
 std::string DxgiVideoCapture::last_error() const {
     std::lock_guard<std::mutex> lock(error_mutex_);
     return last_error_;
+}
+
+std::vector<DisplayDescriptor> EnumerateDxgiDisplays() {
+    ComPtr<IDXGIFactory1> factory;
+    if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))) || !factory) {
+        return {};
+    }
+    return EnumerateOutputsFromFactory(factory.Get());
 }
 
 } // namespace llgss::platform::win_cap
