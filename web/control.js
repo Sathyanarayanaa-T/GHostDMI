@@ -799,6 +799,10 @@
         fw.needs_allow_non_lan && els.lanOnly.checked
           ? "Needs non-LAN opt-in"
           : "ufw ready";
+    } else if (fw.platform === "windows" && fw.available) {
+      els.firewallBadge.className = "badge badge-info";
+      els.firewallGlyph.textContent = "■";
+      els.firewallStatusText.textContent = "Windows Firewall (UAC ready)";
     } else if (fw.platform === "windows") {
       els.firewallBadge.className = "badge badge-info";
       els.firewallGlyph.textContent = "■";
@@ -836,7 +840,7 @@
       els.firewallErrorCallout.hidden = true;
     }
 
-    els.firewallLinuxControls.hidden = fw.platform !== "linux" || !fw.available;
+    els.firewallLinuxControls.hidden = !fw.available || (fw.platform !== "linux" && fw.platform !== "windows");
     els.openFirewallBtn.disabled = !fw.pkexec_available;
     els.closeFirewallBtn.disabled = !fw.pkexec_available;
 

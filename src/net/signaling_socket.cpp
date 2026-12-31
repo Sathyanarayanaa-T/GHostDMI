@@ -1,10 +1,13 @@
 #include "net/signaling_socket.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 
-#ifndef _WIN32
+#ifdef _WIN32
+#include <iphlpapi.h>
+#else
 #include <ifaddrs.h>
 #endif
 
@@ -114,24 +117,65 @@ bool IsLoopbackPeerIpv4(std::string_view ip) noexcept {
     return ip.rfind("127.", 0) == 0;
 }
 
+bool IsVirtualAdapterDescription(std::string_view text) noexcept {
+    std::string lower(text);
+    std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char ch) {
+        return static_cast<char>(std::tolower(ch));
+    });
+    constexpr std::string_view kBadTokens[] = {
+        "vmware", "vmnet", "virtualbox", "vbox", "hyper-v", "vethernet",
+        "tailscale", "zerotier", "radmin", "hamachi", "wireguard", "tap-",
+        "tun", "wsl", "loopback", "bluetooth", "npcap", "vpn", "teredo",
+        "isatap", "miniport", "virtual", "docker"
+    };
+    for (const auto tok : kBadTokens) {
+        if (lower.find(tok) != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool IsLikelyVirtualIpv4(const std::string& ip) noexcept {
+    unsigned int o0 = 0, o1 = 0, o2 = 0, o3 = 0;
+    char extra = 0;
+    if (std::sscanf(ip.c_str(), "%u.%u.%u.%u%c", &o0, &o1, &o2, &o3, &extra) != 4) {
+        return true;
+    }
+    // Loopback, APIPA, CGNAT (Tailscale 100.64.0.0/10), Radmin VPN (26.0.0.0/8).
+    if (o0 == 127U || (o0 == 169U && o1 == 254U) ||
+        (o0 == 100U && o1 >= 64U && o1 <= 127U) ||
+        o0 == 26U) {
+        return true;
+    }
+    return false;
+}
+
 std::vector<std::string> DetectLanIpv4(bool include_non_rfc1918) {
-    std::vector<std::string> ips;
-    auto maybe_add = [&](const std::string& ip) {
-        if (ip.empty() || ip.rfind("127.", 0) == 0 || ip.rfind("169.254.", 0) == 0) {
+    std::vector<std::string> ethernet_ips;
+    std::vector<std::string> wifi_ips;
+    std::vector<std::string> other_ips;
+    auto push_unique = [](std::vector<std::string>& dst, const std::string& ip) {
+        if (std::find(dst.begin(), dst.end(), ip) == dst.end()) {
+            dst.push_back(ip);
+        }
+    };
+    auto maybe_add = [&](const std::string& ip, int priority) {
+        if (ip.empty() || IsLikelyVirtualIpv4(ip)) {
             return;
         }
         if (!include_non_rfc1918 && !IsRfc1918String(ip)) {
             return;
         }
-        if (std::find(ips.begin(), ips.end(), ip) == ips.end()) {
-            ips.push_back(ip);
-        }
+        if (priority == 0) push_unique(ethernet_ips, ip);
+        else if (priority == 1) push_unique(wifi_ips, ip);
+        else push_unique(other_ips, ip);
     };
 
 #ifndef _WIN32
     ifaddrs* ifaddr = nullptr;
     if (getifaddrs(&ifaddr) != 0 || ifaddr == nullptr) {
-        return ips;
+        return {};
     }
     for (ifaddrs* ifa = ifaddr; ifa != nullptr; ifa = ifa->ifa_next) {
         if (ifa->ifa_addr == nullptr || ifa->ifa_addr->sa_family != AF_INET ||
@@ -143,28 +187,82 @@ std::vector<std::string> DetectLanIpv4(bool include_non_rfc1918) {
         if (inet_ntop(AF_INET, &sa->sin_addr, buf, sizeof(buf)) == nullptr) {
             continue;
         }
-        maybe_add(buf);
+        const std::string_view name(ifa->ifa_name);
+        const int prio = (name.rfind("en", 0) == 0 || name.rfind("eth", 0) == 0) ? 0
+                         : (name.rfind("wl", 0) == 0 ? 1 : 2);
+        maybe_add(buf, prio);
     }
     freeifaddrs(ifaddr);
 #else
-    char hostname[256]{};
-    if (::gethostname(hostname, sizeof(hostname)) == 0) {
-        addrinfo hints{};
-        hints.ai_family = AF_INET;
-        hints.ai_socktype = SOCK_STREAM;
-        addrinfo* res = nullptr;
-        if (::getaddrinfo(hostname, nullptr, &hints, &res) == 0 && res != nullptr) {
-            for (addrinfo* p = res; p != nullptr; p = p->ai_next) {
-                const auto* sa = reinterpret_cast<const sockaddr_in*>(p->ai_addr);
-                char buf[INET_ADDRSTRLEN]{};
-                if (::inet_ntop(AF_INET, &sa->sin_addr, buf, sizeof(buf)) != nullptr) {
-                    maybe_add(buf);
+    ULONG buf_len = 16384;
+    std::vector<unsigned char> buf(buf_len);
+    auto* addrs = reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buf.data());
+    ULONG rc = ::GetAdaptersAddresses(AF_INET,
+                                      GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST |
+                                          GAA_FLAG_SKIP_DNS_SERVER,
+                                      nullptr,
+                                      addrs,
+                                      &buf_len);
+    if (rc == ERROR_BUFFER_OVERFLOW) {
+        buf.resize(buf_len);
+        addrs = reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buf.data());
+        rc = ::GetAdaptersAddresses(AF_INET,
+                                    GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST |
+                                        GAA_FLAG_SKIP_DNS_SERVER,
+                                    nullptr,
+                                    addrs,
+                                    &buf_len);
+    }
+    if (rc == NO_ERROR) {
+        auto wide_to_utf8 = [](const wchar_t* ws) -> std::string {
+            if (ws == nullptr || ws[0] == L'\0') return {};
+            const int n = ::WideCharToMultiByte(CP_UTF8, 0, ws, -1, nullptr, 0, nullptr, nullptr);
+            if (n <= 1) return {};
+            std::string s(static_cast<std::size_t>(n - 1), '\0');
+            ::WideCharToMultiByte(CP_UTF8, 0, ws, -1, s.data(), n, nullptr, nullptr);
+            return s;
+        };
+        for (auto* a = addrs; a != nullptr; a = a->Next) {
+            if (a->OperStatus != IfOperStatusUp) continue;
+            if (a->IfType == IF_TYPE_SOFTWARE_LOOPBACK || a->IfType == IF_TYPE_TUNNEL) continue;
+            const std::string desc = wide_to_utf8(a->Description);
+            const std::string name = wide_to_utf8(a->FriendlyName);
+            if (IsVirtualAdapterDescription(desc) || IsVirtualAdapterDescription(name)) {
+                continue;
+            }
+            const int prio = (a->IfType == IF_TYPE_ETHERNET_CSMACD) ? 0
+                             : (a->IfType == IF_TYPE_IEEE80211 ? 1 : 2);
+            for (auto* ua = a->FirstUnicastAddress; ua != nullptr; ua = ua->Next) {
+                if (ua->Address.lpSockaddr == nullptr ||
+                    ua->Address.lpSockaddr->sa_family != AF_INET) {
+                    continue;
+                }
+                const auto* sa = reinterpret_cast<const sockaddr_in*>(ua->Address.lpSockaddr);
+                char ip_buf[INET_ADDRSTRLEN]{};
+                if (::inet_ntop(AF_INET, &sa->sin_addr, ip_buf, sizeof(ip_buf)) != nullptr) {
+                    maybe_add(ip_buf, prio);
                 }
             }
-            ::freeaddrinfo(res);
         }
     }
 #endif
+
+    // Return Ethernet first, then Wi-Fi, capped to at most 2 real LAN IPs (<= 4 HTTP/HTTPS URLs).
+    std::vector<std::string> ips;
+    for (const auto& ip : ethernet_ips) {
+        if (ips.size() >= 2) break;
+        push_unique(ips, ip);
+    }
+    for (const auto& ip : wifi_ips) {
+        if (ips.size() >= 2) break;
+        push_unique(ips, ip);
+    }
+    if (ips.empty()) {
+        for (const auto& ip : other_ips) {
+            if (ips.size() >= 2) break;
+            push_unique(ips, ip);
+        }
+    }
     return ips;
 }
 

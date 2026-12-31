@@ -108,6 +108,10 @@ try {
     if (Test-Path -Path $LicensePath -PathType Leaf) {
         Copy-Item -Path $LicensePath -Destination (Join-Path $StageDir "LICENSE") -Force
     }
+    $ShortcutHelper = Join-Path $PSScriptRoot "Install-Shortcut.ps1"
+    if (Test-Path -Path $ShortcutHelper -PathType Leaf) {
+        Copy-Item -Path $ShortcutHelper -Destination (Join-Path $StageDir "Install-Shortcut.ps1") -Force
+    }
 
     # Copy any runtime DLLs already placed beside llgss.exe.
     Get-ChildItem -Path $BuildDir -Filter "*.dll" -File -ErrorAction SilentlyContinue | ForEach-Object {

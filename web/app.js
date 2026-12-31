@@ -48,7 +48,7 @@
     if (p) {
       return p.toLowerCase();
     }
-    return "auto";
+    return "";
   }
 
   function extractH264Profile(sdp) {
@@ -395,10 +395,12 @@
     ws.onopen = function () {
       reconnectDelayMs = 1000;
       setText(statWs, "open");
-      sendJson({
-        type: "hello",
-        profile: getRequestedProfile()
-      });
+      var helloMsg = { type: "hello" };
+      var reqProf = getRequestedProfile();
+      if (reqProf) {
+        helloMsg.profile = reqProf;
+      }
+      sendJson(helloMsg);
     };
 
     ws.onmessage = function (event) {

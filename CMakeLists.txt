@@ -259,7 +259,7 @@ target_link_libraries(llgss_net
         llgss_sanitizers
 )
 if(WIN32)
-    target_link_libraries(llgss_net PUBLIC ws2_32)
+    target_link_libraries(llgss_net PUBLIC ws2_32 iphlpapi)
 endif()
 
 # ------------------------------------------------------------------------------

@@ -793,7 +793,7 @@ bool FFmpegVideoEncoder::Encode(const core::GpuFrame& frame, core::EncodedPacket
     }
 
     const int send_ret = avcodec_send_frame(impl_->session.ctx.get(), submit_frame);
-    if (send_ret < 0) {
+    if (send_ret < 0 && send_ret != AVERROR(EAGAIN)) {
         if (frame.format == core::PixelFormat::kDmaBuf) {
             last_dmabuf_rejected_ = true;
         } else if (frame.format == core::PixelFormat::kD3D11) {
@@ -806,6 +806,13 @@ bool FFmpegVideoEncoder::Encode(const core::GpuFrame& frame, core::EncodedPacket
     av_packet_unref(impl_->packet.get());
     const int recv_ret = avcodec_receive_packet(impl_->session.ctx.get(), impl_->packet.get());
     if (recv_ret < 0) {
+        if (recv_ret != AVERROR(EAGAIN) && recv_ret != AVERROR_EOF) {
+            if (frame.format == core::PixelFormat::kDmaBuf) {
+                last_dmabuf_rejected_ = true;
+            } else if (frame.format == core::PixelFormat::kD3D11) {
+                last_d3d11_rejected_ = true;
+            }
+        }
         last_error_ = "avcodec_receive_packet failed: " + detail::AvErrorString(recv_ret);
         return false;
     }
