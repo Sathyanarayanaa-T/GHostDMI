@@ -200,7 +200,7 @@ EOF
 fi
 
 if [[ -f "${OUTPUT}" ]]; then
-    sha256sum "${OUTPUT}" > "${OUTPUT}.sha256"
+    (cd "$(dirname "${OUTPUT}")" && sha256sum "$(basename "${OUTPUT}")") > "${OUTPUT}.sha256"
     echo "build-appimage: created ${OUTPUT}"
     echo "build-appimage: checksum written to ${OUTPUT}.sha256"
 fi

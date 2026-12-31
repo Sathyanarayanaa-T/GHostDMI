@@ -580,7 +580,14 @@ void SignalingServer::HandleWebSocket(std::shared_ptr<SignalingClientConn> conn)
 
             WebRtcTransportConfig rtc_cfg;
             rtc_cfg.network = config_.network;
-            rtc_cfg.requested_profile = peek.message.profile;
+            // Honor host default_profile when client did not explicitly pin a profile
+            // (or sent "auto" while host explicitly selected Baseline/Main/High).
+            const std::string& client_prof = peek.message.profile;
+            if (!client_prof.empty() && client_prof != "auto") {
+                rtc_cfg.requested_profile = client_prof;
+            } else {
+                rtc_cfg.requested_profile = config_.default_profile;
+            }
             rtc_cfg.video_bitrate_kbps = config_.video_bitrate_kbps;
             rtc_cfg.bind_address = config_.bind_address;
             rtc_cfg.telemetry = config_.telemetry;

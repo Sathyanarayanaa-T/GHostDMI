@@ -640,16 +640,32 @@ bool DxgiVideoCapture::Initialize(const core::DisplayTarget& target) {
 
 bool DxgiVideoCapture::AcquireFrame(core::GpuFrame& out_frame, uint32_t timeout_ms) {
     out_frame.Reset();
-    if (!initialized_.load(std::memory_order_acquire)) {
+    if (!initialized_.load(std::memory_order_acquire) || !impl_) {
         return false;
     }
 
+    struct AcquireGuard {
+        std::mutex& mu;
+        std::condition_variable& cv;
+        uint32_t& count;
+        ~AcquireGuard() noexcept {
+            std::lock_guard<std::mutex> lock(mu);
+            if (count > 0) {
+                --count;
+            }
+            if (count == 0) {
+                cv.notify_all();
+            }
+        }
+    };
     {
         std::lock_guard<std::mutex> lock(wait_mutex_);
         if (stopping_) {
             return false;
         }
+        ++active_acquires_;
     }
+    AcquireGuard acquire_guard{wait_mutex_, acquire_done_cv_, active_acquires_};
 
     auto handle_failure = [&](HRESULT hr) -> bool {
         const DxgiAcquireOutcome outcome = ClassifyDxgiHresult(static_cast<uint32_t>(hr));
@@ -978,11 +994,14 @@ void DxgiVideoCapture::ReleaseFrame(const core::GpuFrame& frame) {
 
 void DxgiVideoCapture::Stop() noexcept {
     {
-        std::lock_guard<std::mutex> lock(wait_mutex_);
+        std::unique_lock<std::mutex> lock(wait_mutex_);
         stopping_ = true;
+        wait_cv_.notify_all();
+        initialized_.store(false, std::memory_order_release);
+        // Wait for any in-flight AcquireFrame() to exit before releasing DXGI/D3D11 COM objects
+        // so Stop() never races with AcquireNextFrame()/CopySubresourceRegion().
+        acquire_done_cv_.wait(lock, [this]() { return active_acquires_ == 0; });
     }
-    wait_cv_.notify_all();
-    initialized_.store(false, std::memory_order_release);
     if (impl_) {
         impl_->ReleaseAll();
     }

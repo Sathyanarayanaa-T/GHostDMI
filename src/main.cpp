@@ -865,13 +865,16 @@ int RunOneStreamSession(const DaemonOptions& opts,
     wasapi_opts.target_device = opts.audio_target;
     WasapiAudioCapture audio_capture(wasapi_opts);
 
+    std::atomic<bool> d3d11_fallback_done{false};
     ConfiguredVideoEncoder video_encoder(
         llgss::codec::H264Profile::kHigh,
         ParseEncoderBackend(opts.encoder),
         {},
-        [&video_capture, &telemetry](std::string_view reason) {
-            std::cerr << "[llgss] encoder rejected D3D11 zero-copy frame: " << reason
-                      << " -> falling back to CPU NV12 staging\n";
+        [&video_capture, &telemetry, &d3d11_fallback_done](std::string_view reason) {
+            if (!d3d11_fallback_done.exchange(true, std::memory_order_acq_rel)) {
+                std::cerr << "[llgss] encoder rejected D3D11 zero-copy frame: " << reason
+                          << " -> falling back to CPU NV12 staging\n";
+            }
             telemetry.SetZeroCopyActive(false);
             telemetry.SetCaptureMode("windows-dxgi-cpu");
             video_capture.SetCpuFallback(true);
@@ -911,6 +914,15 @@ int RunOneStreamSession(const DaemonOptions& opts,
     return 1;
 #endif
 }
+
+#ifdef _WIN32
+bool RunWindowsFirewallAction(bool open,
+                              uint16_t http_p,
+                              uint16_t https_p,
+                              uint16_t udp_b,
+                              uint16_t udp_e,
+                              std::string& message_out);
+#endif
 
 int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
     struct UiState {
@@ -967,6 +979,22 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         } else {
             ui.firewall_last_error = res.message;
         }
+#elif defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
+        {
+            std::lock_guard<std::mutex> lock(ui.mu);
+            if (!ui.firewall_managed_active) {
+                return;
+            }
+        }
+        std::string msg;
+        const bool ok = RunWindowsFirewallAction(false, 0, 0, 0, 0, msg);
+        std::lock_guard<std::mutex> lock(ui.mu);
+        if (ok) {
+            ui.firewall_managed_active = false;
+            ui.firewall_last_error.clear();
+        } else {
+            ui.firewall_last_error = msg;
+        }
 #endif
     };
 
@@ -991,6 +1019,18 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         }
         ui.firewall_last_error = res.message;
         return {false, res.cancelled ? 403 : 400, "firewall", res.message};
+#elif defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
+        (void)allow_non_rfc1918;
+        std::string msg;
+        const bool ok = RunWindowsFirewallAction(true, http_p, https_p, udp_b, udp_e, msg);
+        std::lock_guard<std::mutex> lock(ui.mu);
+        if (ok) {
+            ui.firewall_managed_active = true;
+            ui.firewall_last_error.clear();
+            return {true, 200, "", msg};
+        }
+        ui.firewall_last_error = msg;
+        return {false, 403, "firewall", msg};
 #else
         (void)allow_non_rfc1918;
         (void)http_p;
@@ -998,7 +1038,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         (void)udp_b;
         (void)udp_e;
         return {false, 404, "firewall",
-                "Automatic firewall rules are only supported on Linux (ufw via pkexec). On Windows, run the PowerShell command shown in the Firewall card."};
+                "Automatic firewall rules are only supported on Linux (ufw via pkexec) and Windows (UAC)."};
 #endif
     };
 
@@ -1293,8 +1333,9 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
             sp, "down", 0, 0, 0, 0, false);
 #elif defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
         fw.platform = "windows";
-        fw.backend = "windows-netsh";
-        fw.available = false;
+        fw.backend = "windows-uac";
+        fw.available = true;
+        fw.pkexec_available = true;
         fw.manual_open_cmd =
             "New-NetFirewallRule -DisplayName \"LLGSS Signaling (TCP LAN)\" -Direction Inbound -Action Allow -Protocol TCP -LocalPort " +
             std::to_string(hp) + "," + std::to_string(hsp) +
@@ -1346,8 +1387,19 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         }
         ui.firewall_last_error = res.message;
         return {false, res.cancelled ? 403 : 400, "firewall", res.message};
+#elif defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
+        std::string msg;
+        const bool ok = RunWindowsFirewallAction(false, 0, 0, 0, 0, msg);
+        std::lock_guard<std::mutex> lock(ui.mu);
+        if (ok) {
+            ui.firewall_managed_active = false;
+            ui.firewall_last_error.clear();
+            return {true, 200, "", msg};
+        }
+        ui.firewall_last_error = msg;
+        return {false, 403, "firewall", msg};
 #else
-        return {false, 404, "firewall", "Firewall helper is only supported on Linux (ufw)."};
+        return {false, 404, "firewall", "Firewall helper is only supported on Linux (ufw) and Windows (UAC)."};
 #endif
     };
 
@@ -1381,11 +1433,68 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
     return 0;
 }
 
+#ifdef _WIN32
+bool RunWindowsFirewallAction(bool open,
+                              uint16_t http_p,
+                              uint16_t https_p,
+                              uint16_t udp_b,
+                              uint16_t udp_e,
+                              std::string& message_out) {
+    // Only integer-formatted port values are interpolated (zero untrusted input).
+    std::wstring script;
+    if (open) {
+        script = L"/C "
+                 L"netsh advfirewall firewall delete rule name=\"LLGSS Signaling (TCP LAN)\" >nul 2>&1 & "
+                 L"netsh advfirewall firewall delete rule name=\"LLGSS WebRTC Media (UDP LAN)\" >nul 2>&1 & "
+                 L"netsh advfirewall firewall add rule name=\"LLGSS Signaling (TCP LAN)\" dir=in action=allow protocol=TCP localport=" +
+                 std::to_wstring(http_p) + L"," + std::to_wstring(https_p) +
+                 L" remoteip=LocalSubnet profile=private & "
+                 L"netsh advfirewall firewall add rule name=\"LLGSS WebRTC Media (UDP LAN)\" dir=in action=allow protocol=UDP localport=" +
+                 std::to_wstring(udp_b) + L"-" + std::to_wstring(udp_e) +
+                 L" remoteip=LocalSubnet profile=private";
+    } else {
+        script = L"/C "
+                 L"netsh advfirewall firewall delete rule name=\"LLGSS Signaling (TCP LAN)\" & "
+                 L"netsh advfirewall firewall delete rule name=\"LLGSS WebRTC Media (UDP LAN)\"";
+    }
+    SHELLEXECUTEINFOW sei{};
+    sei.cbSize = sizeof(sei);
+    sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+    sei.lpVerb = L"runas";
+    sei.lpFile = L"cmd.exe";
+    sei.lpParameters = script.c_str();
+    sei.nShow = SW_HIDE;
+    if (!ShellExecuteExW(&sei)) {
+        const DWORD err = GetLastError();
+        message_out = (err == ERROR_CANCELLED)
+                          ? "Windows UAC prompt was cancelled. Firewall rules were not changed."
+                          : "Could not launch Windows Firewall helper (error " + std::to_string(err) + ").";
+        return false;
+    }
+    DWORD exit_code = 1;
+    if (sei.hProcess != nullptr) {
+        WaitForSingleObject(sei.hProcess, 30000);
+        GetExitCodeProcess(sei.hProcess, &exit_code);
+        CloseHandle(sei.hProcess);
+    }
+    if (open && exit_code != 0) {
+        message_out = "Windows Firewall command failed (code " + std::to_string(exit_code) + ").";
+        return false;
+    }
+    message_out = open ? "Windows Firewall LAN rules opened." : "Windows Firewall LLGSS rules removed.";
+    return true;
+}
+#endif
+
 } // namespace
 
 int main(int argc, char* argv[]) {
     DaemonOptions opts;
     opts.web_dir = ResolveDefaultWebDir(argc > 0 ? argv[0] : nullptr);
+    // Double-clicking llgss.exe / launching from Start Menu with no arguments opens the Host Control UI.
+    if (argc <= 1) {
+        opts.ui_mode = true;
+    }
     if (!ParseArgs(argc, argv, opts)) {
         PrintUsage(argv[0]);
         return 1;
@@ -1520,13 +1629,16 @@ int main(int argc, char* argv[]) {
     WasapiAudioCapture audio_capture(wasapi_opts);
 
     llgss::core::TelemetryRegistry telemetry;
+    std::atomic<bool> d3d11_fallback_done{false};
     ConfiguredVideoEncoder video_encoder(
         llgss::codec::H264Profile::kHigh,
         ParseEncoderBackend(opts.encoder),
         {},
-        [&video_capture, &telemetry](std::string_view reason) {
-            std::cerr << "[llgss] encoder rejected D3D11 zero-copy frame: " << reason
-                      << " -> falling back to CPU NV12 staging\n";
+        [&video_capture, &telemetry, &d3d11_fallback_done](std::string_view reason) {
+            if (!d3d11_fallback_done.exchange(true, std::memory_order_acq_rel)) {
+                std::cerr << "[llgss] encoder rejected D3D11 zero-copy frame: " << reason
+                          << " -> falling back to CPU NV12 staging\n";
+            }
             telemetry.SetZeroCopyActive(false);
             telemetry.SetCaptureMode("windows-dxgi-cpu");
             video_capture.SetCpuFallback(true);

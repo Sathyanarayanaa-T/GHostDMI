@@ -89,6 +89,8 @@ private:
 
     mutable std::mutex wait_mutex_;
     std::condition_variable wait_cv_;
+    std::condition_variable acquire_done_cv_;
+    uint32_t active_acquires_ = 0;
     bool stopping_ = false;
 
     mutable std::mutex error_mutex_;
