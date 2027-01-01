@@ -101,16 +101,16 @@ fi
 echo "build-appimage: staging AppDir at ${APPDIR}"
 rm -rf "${APPDIR}"
 mkdir -p "${APPDIR}/usr/share/applications" \
-         "${APPDIR}/usr/share/icons/hicolor/scalable/apps"
+         "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
 
 cmake --install "${BUILD_DIR}" --prefix "${APPDIR}/usr" --component ghostdmi
 
 install -m 0755 "${SCRIPT_DIR}/AppRun" "${APPDIR}/AppRun"
 install -m 0644 "${SCRIPT_DIR}/ghostdmi.desktop" "${APPDIR}/ghostdmi.desktop"
 install -m 0644 "${SCRIPT_DIR}/ghostdmi.desktop" "${APPDIR}/usr/share/applications/ghostdmi.desktop"
-install -m 0644 "${SCRIPT_DIR}/ghostdmi.svg" "${APPDIR}/ghostdmi.svg"
-install -m 0644 "${SCRIPT_DIR}/ghostdmi.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/ghostdmi.svg"
-cp "${SCRIPT_DIR}/ghostdmi.svg" "${APPDIR}/.DirIcon"
+install -m 0644 "${SCRIPT_DIR}/ghostdmi.png" "${APPDIR}/ghostdmi.png"
+install -m 0644 "${SCRIPT_DIR}/ghostdmi.png" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/ghostdmi.png"
+cp "${SCRIPT_DIR}/ghostdmi.png" "${APPDIR}/.DirIcon"
 
 # Sanity checks for required self-contained bundle assets.
 [[ -x "${APPDIR}/usr/bin/ghostdmi" ]] || die "staged binary missing: ${APPDIR}/usr/bin/ghostdmi"
@@ -159,7 +159,7 @@ if command -v linuxdeploy >/dev/null 2>&1; then
     linuxdeploy --appdir "${APPDIR}" \
         --executable "${APPDIR}/usr/bin/ghostdmi" \
         --desktop-file "${APPDIR}/ghostdmi.desktop" \
-        --icon-file "${APPDIR}/ghostdmi.svg" \
+        --icon-file "${APPDIR}/ghostdmi.png" \
         --exclude-library "libcuda*" \
         --exclude-library "libnvidia-encode*" \
         --exclude-library "libnvcuvid*" \

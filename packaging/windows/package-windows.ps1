@@ -112,6 +112,10 @@ try {
     if (Test-Path -Path $ShortcutHelper -PathType Leaf) {
         Copy-Item -Path $ShortcutHelper -Destination (Join-Path $StageDir "Install-Shortcut.ps1") -Force
     }
+    $IconFile = Join-Path $PSScriptRoot "ghostdmi.ico"
+    if (Test-Path -Path $IconFile -PathType Leaf) {
+        Copy-Item -Path $IconFile -Destination (Join-Path $StageDir "ghostdmi.ico") -Force
+    }
 
     # Copy any runtime DLLs already placed beside ghostdmi.exe.
     Get-ChildItem -Path $BuildDir -Filter "*.dll" -File -ErrorAction SilentlyContinue | ForEach-Object {

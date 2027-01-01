@@ -56,7 +56,7 @@ Download the latest release from [GitHub Releases](https://github.com/Sathyanara
     3. *(Optional)* Add an application launcher entry:
 
         ```bash
-        mkdir -p ~/.local/share/applications ~/.local/share/icons/hicolor/scalable/apps
+        mkdir -p ~/.local/share/applications ~/.local/share/icons/hicolor/256x256/apps
         cat > ~/.local/share/applications/ghostdmi.desktop <<EOF
         [Desktop Entry]
         Type=Application
@@ -72,7 +72,7 @@ Download the latest release from [GitHub Releases](https://github.com/Sathyanara
         update-desktop-database ~/.local/share/applications 2>/dev/null || true
         ```
 
-        Add `--appimage-extract-and-run` before `--ui` in `Exec=` if `fuse2` is not installed. You can also copy [`packaging/linux/ghostdmi.svg`](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/packaging/linux/ghostdmi.svg) to `~/.local/share/icons/hicolor/scalable/apps/ghostdmi.svg` for the icon, or manage updates with tools like Gear Lever.
+        Add `--appimage-extract-and-run` before `--ui` in `Exec=` if `fuse2` is not installed. You can also copy [`packaging/linux/ghostdmi.png`](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/packaging/linux/ghostdmi.png) to `~/.local/share/icons/hicolor/256x256/apps/ghostdmi.png` for the icon, or manage updates with tools like Gear Lever.
 
     To stop GHostDMI cleanly when launched without a terminal, run `pkill -TERM ghostdmi`.
 

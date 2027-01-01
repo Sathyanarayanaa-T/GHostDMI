@@ -42,4 +42,4 @@ modules:
         path: ../..
     post-install:
       - install -Dm644 packaging/linux/ghostdmi.desktop /app/share/applications/io.github.ghostdmi.GHostDMI.desktop
-      - install -Dm644 packaging/linux/ghostdmi.svg /app/share/icons/hicolor/scalable/apps/io.github.ghostdmi.GHostDMI.svg
+      - install -Dm644 packaging/linux/ghostdmi.png /app/share/icons/hicolor/256x256/apps/io.github.ghostdmi.GHostDMI.png
