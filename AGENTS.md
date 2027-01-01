@@ -31,7 +31,7 @@
 | `src/platform/windows/` | OS-agnostic `dxgi_cursor_compositor`, `dxgi_display_selector`, `dxgi_recovery_state`, `wasapi_resampler` + `WIN32`-only `DxgiVideoCapture` & `WasapiAudioCapture` | Modifying Windows DXGI/WASAPI capture, cursor, recovery, or resampling |
 | `web/` | Viewer (`index.html`, `app.js`) + loopback Host Control UI (`control.html`, `control.css`, `control.js`, `control-icon.svg`) | Updating browser/TV viewer or Host Control UI |
 | `scripts/linux/` | Unprivileged-daemon `ufw` lifecycle helpers (`ghostdmi-firewall.sh`, `run-with-firewall.sh`, `ghostdmi.service.example`) | Running LAN-only TV tests or deploying on Linux |
-| `packaging/` | Linux AppImage (`build-appimage.sh`, `AppRun`, `.desktop`, SVG) + Flatpak manifest; Windows `package-windows.ps1` | Packaging releases or auditing bundles |
+| `packaging/`, `licenses/` | Linux AppImage/Flatpak, Windows ZIP packager (`SOURCE_OFFER.txt`, GPL-3.0-or-later texts), official SPDX license texts | Packaging releases or auditing bundles |
 | `.github/workflows/` | `ci.yml` (Linux/Windows matrix), `release.yml` (tag/dry-run release), `docs.yml` (GitHub Pages MkDocs) | Updating CI, release, or docs automation |
 | `tests/fakes/` | Headless `SyntheticVideoCapture` (1080p60 NV12 barcode) & `SyntheticAudioCapture` (48 kHz 440 Hz) | Writing unit, integration, or E2E tests |
 | `tests/e2e/` | Playwright E2E (`test_webrtc_e2e.py`, skips exit 77 if missing) & `/metrics` latency/soak runner (`benchmark_latency.py`) | Running browser E2E, latency benchmarks, or 30-min soak |
