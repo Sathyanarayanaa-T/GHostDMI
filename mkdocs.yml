@@ -1,0 +1,64 @@
+site_name: LLGSS
+site_description: Self-hosted C++20 WebRTC desktop streamer for LG webOS and browsers.
+site_url: https://sathyanarayanaa-t.github.io/LLGSS/
+repo_url: https://github.com/Sathyanarayanaa-T/LLGSS
+repo_name: Sathyanarayanaa-T/LLGSS
+edit_uri: edit/master/docs/
+
+theme:
+  name: material
+  logo: assets/llgss.svg
+  favicon: assets/llgss.svg
+  language: en
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: blue
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: blue
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+    - toc.follow
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+
+nav:
+  - Home: index.md
+  - Install: install.md
+  - Usage & CLI: usage.md
+  - Troubleshooting: troubleshooting.md
+  - Security & Architecture: architecture.md
+  - Testing & Packaging: testing.md
+  - Contributing: https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/CONTRIBUTING.md
