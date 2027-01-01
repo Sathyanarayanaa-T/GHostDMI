@@ -13,7 +13,8 @@
 | Path | Purpose | When to read |
 | --- | --- | --- |
 | `AGENTS.md` | Session state, locked decisions, quality gates | Start of every session |
-| `README.md` | Public repo overview, latency budget, build usage | Editing user-facing docs |
+| `README.md`, `CONTRIBUTING.md` | Concise repo overview, contributor rules, and links to docs | Editing public repo entry points |
+| `mkdocs.yml`, `docs/` | MkDocs Material user site (`index`, `install`, `usage`, `troubleshooting`, `architecture`, `testing`, `assets/llgss.svg`) | Editing GitHub Pages user guides |
 | `documentations/HLD.tex` | Source of truth: full v1 HLD (371 lines, 8 sections + refs) | Implementing components, interfaces, or changing architecture |
 | `documentations/llgss_phased_execution_plan.tex` | Phased build roadmap (Phases 0–7) & exit gates (`.pdf` compiled) | Before starting or finishing any phase |
 | `documentations/llgss_testing_verification_architecture.tex` | 5-tier test pyramid, fakes, sanitizers, SLA assertions (`.pdf` compiled) | Writing tests, fakes, or CI workflows |
@@ -31,7 +32,7 @@
 | `web/` | Viewer (`index.html`, `app.js`) + loopback Host Control UI (`control.html`, `control.css`, `control.js`, `control-icon.svg`) | Updating browser/TV viewer or Host Control UI |
 | `scripts/linux/` | Unprivileged-daemon `ufw` lifecycle helpers (`llgss-firewall.sh`, `run-with-firewall.sh`, `llgss.service.example`) | Running LAN-only TV tests or deploying on Linux |
 | `packaging/` | Linux AppImage (`build-appimage.sh`, `AppRun`, `.desktop`, SVG) + Flatpak manifest; Windows `package-windows.ps1` | Packaging releases or auditing bundles |
-| `.github/workflows/` | `ci.yml` (Linux debug/asan/tsan/stage, firewall check, Windows MSVC + ZIP) & `release.yml` (tag/dry-run release) | Updating CI matrix or release automation |
+| `.github/workflows/` | `ci.yml` (Linux/Windows matrix), `release.yml` (tag/dry-run release), `docs.yml` (GitHub Pages MkDocs) | Updating CI, release, or docs automation |
 | `tests/fakes/` | Headless `SyntheticVideoCapture` (1080p60 NV12 barcode) & `SyntheticAudioCapture` (48 kHz 440 Hz) | Writing unit, integration, or E2E tests |
 | `tests/e2e/` | Playwright E2E (`test_webrtc_e2e.py`, skips exit 77 if missing) & `/metrics` latency/soak runner (`benchmark_latency.py`) | Running browser E2E, latency benchmarks, or 30-min soak |
 
