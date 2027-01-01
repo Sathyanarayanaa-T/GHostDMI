@@ -1,0 +1,46 @@
+name: Feature Request
+description: Suggest an improvement or new capability for GHostDMI.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Note: Virtual extended display (`DisplayTarget`) and remote input injection (`ghostdmi-input` DataChannel) are already planned for v2.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: What problem does this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the behavior, UI, or CLI flags you'd expect.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Capture (Linux PipeWire / Portal)
+        - Capture (Windows DXGI / WASAPI)
+        - Encoding / GPU Probing
+        - WebRTC Transport / Signaling
+        - Viewer / Host Control UI
+        - Packaging / CI / Docs
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any workarounds or alternatives you already tried.
