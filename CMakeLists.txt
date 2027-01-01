@@ -6,7 +6,7 @@ if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM)
 endif()
 
 project(ghostdmi
-    VERSION 0.1.0
+    VERSION 1.0.1
     DESCRIPTION "Possess your TV. (C++20 WebRTC host daemon)"
     LANGUAGES CXX
 )

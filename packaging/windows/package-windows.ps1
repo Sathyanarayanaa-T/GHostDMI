@@ -39,7 +39,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     if ($CMakeText -match '(?s)project\(ghostdmi\s+.*?VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
         $Version = $Matches[1]
     } else {
-        $Version = "0.1.0"
+        $Version = "1.0.1"
     }
 }
 

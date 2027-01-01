@@ -80,7 +80,7 @@ if [[ -z "${VERSION}" ]]; then
         /^project\(ghostdmi/ { in_proj=1 }
         in_proj && /VERSION[[:space:]]+[0-9]/ { print $2; exit }
     ' "${REPO_ROOT}/CMakeLists.txt")"
-    [[ -n "${VERSION}" ]] || VERSION="0.1.0"
+    [[ -n "${VERSION}" ]] || VERSION="1.0.1"
 fi
 
 if [[ -z "${OUTPUT}" ]]; then
