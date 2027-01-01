@@ -1,10 +1,18 @@
-# Third-Party Notices
+# Third-Party Notices & Binary Licensing
 
-GHostDMI's own source code is licensed under the **MIT License** (see [LICENSE](LICENSE)).
+## Licensing Posture
 
-Prebuilt binary distributions bundle or link third-party open-source libraries whose licenses differ from MIT. This file records what is currently included and flags open GPL compliance actions to resolve before widely promoting binary downloads.
+- **GHostDMI source code:** Licensed under the **MIT License** (see [LICENSE](LICENSE)).
+- **Prebuilt binary distributions (`AppImage`, `windows-x64.zip`):** Because prebuilt releases bundle GPL-licensed **FFmpeg/`x264`** alongside **Apache-2.0 OpenSSL 3.x**, **BSD-3-Clause `libopus`**, and **MPL-2.0 `libdatachannel`**, the combined binary distributions are conveyed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** (GPLv3 is compatible with Apache-2.0, unlike GPLv2-only).
 
-> **Disclaimer:** This is engineering inventory documentation, not legal advice.
+Every release packaged by `packaging/linux/build-appimage.sh` or `packaging/windows/package-windows.ps1` automatically ships:
+
+- `LICENSE` (GHostDMI MIT source license)
+- `THIRD_PARTY_NOTICES.md` (this file)
+- `licenses/` (full unmodified texts of `GPL-3.0-or-later`, `GPL-2.0-or-later`, `LGPL-2.1-or-later`, `Apache-2.0`, `MPL-2.0`, and `opus-BSD-3-Clause`; plus `licenses/vcpkg/<port>/copyright` on Windows when present)
+- `SOURCE_OFFER.txt` (generated at package time with GHostDMI commit SHA, exact bundled library/DLL list and SHA-256 checksums, `vcpkg`/`dpkg` versions when available, upstream source URLs, and a GPLv3 Section 6(b) written offer valid for at least 3 years)
+
+> **Disclaimer:** This is engineering compliance documentation, not legal advice.
 
 ## Static & Build-Time Dependencies (`CMakeLists.txt`)
 
@@ -17,33 +25,34 @@ Prebuilt binary distributions bundle or link third-party open-source libraries w
 | `plog` (submodule) | bundled in `libdatachannel` | MIT | `FetchContent` (static) | Logging |
 | [`GoogleTest`](https://github.com/google/googletest) | `v1.18.0` | BSD-3-Clause | `FetchContent` (test only) | Not included in release binaries |
 
-## Windows Portable ZIP (`v0.1.0` Inventory)
+## Windows Portable ZIP
 
-Inspected directly from the CI-built `llgss-0.1.0-windows-x64.zip` archive (built via `vcpkg` with `ffmpeg[x264,nvcodec]:x64-windows opus:x64-windows openssl:x64-windows pkgconf:x64-windows`):
+Built via `vcpkg` (`ffmpeg[x264,nvcodec]:x64-windows opus:x64-windows openssl:x64-windows pkgconf:x64-windows`) and packaged by [`packaging/windows/package-windows.ps1`](packaging/windows/package-windows.ps1):
 
-| Bundled File(s) | Component | License | Risk / Action |
+| Bundled File(s) | Component | License | Notes |
 | --- | --- | --- | --- |
-| `libx264-165.dll` | x264 | **GPL-2.0-or-later** | **GPL obligation** (see below) |
-| `avcodec-63.dll`, `avdevice-63.dll`, `avfilter-12.dll`, `avformat-63.dll`, `avutil-61.dll`, `swresample-7.dll`, `swscale-10.dll` | FFmpeg (built with `x264` + `nvcodec`) | **GPL-2.0-or-later / GPL-3.0-or-later** (depending on enabled flags) | **GPL obligation** (see below) |
-| `opus.dll` | libopus | BSD-3-Clause | Include copyright/license text |
-| `libcrypto-3-x64.dll`, `libssl-3-x64.dll`, `legacy.dll` | OpenSSL 3.x | Apache-2.0 | Include license + notice |
-| `pkgconf-8.dll` | pkgconf | ISC | Build tool DLL accidentally copied from `vcpkg` `bin/`; should be excluded from future ZIPs |
+| `libx264-165.dll` | x264 | GPL-2.0-or-later | Covered under GPL-3.0-or-later binary conveyance |
+| `avcodec-63.dll`, `avdevice-63.dll`, `avfilter-12.dll`, `avformat-63.dll`, `avutil-61.dll`, `swresample-7.dll`, `swscale-10.dll` | FFmpeg (`x264` + `nvcodec`) | GPL-2.0-or-later / GPL-3.0-or-later | Covered under GPL-3.0-or-later binary conveyance |
+| `opus.dll` | libopus | BSD-3-Clause | License text in `licenses/opus-BSD-3-Clause.txt` |
+| `libcrypto-3-x64.dll`, `libssl-3-x64.dll`, `legacy.dll` | OpenSSL 3.x | Apache-2.0 | License text in `licenses/Apache-2.0.txt` |
 
-Note: NVIDIA/AMD/Intel GPU driver DLLs (`nvcuda.dll`, `nvEncodeAPI*.dll`, `nvcuvid.dll`) are **not** bundled and **not** hard-linked.
+Notes:
+
+- Build-tool DLLs matching `pkgconf*.dll` (previously copied accidentally in `v0.1.0`) are now **excluded** by `package-windows.ps1`.
+- Proprietary GPU driver DLLs (`nvcuda.dll`, `nvEncodeAPI*.dll`, `nvcuvid.dll`) are **never** bundled or hard-linked.
 
 ## Linux AppImage & Flatpak
 
-- **AppImage (`ubuntu-24.04`):** Bundles FFmpeg (`libavcodec`, `libavutil`, `libswscale`, `libswresample`), `libopus`, OpenSSL (`libssl`, `libcrypto`), and transitive shared libraries pulled in by `linuxdeploy` while excluding host GPU drivers. Ubuntu's `libavcodec` packages are commonly built with GPL codecs (including `libx264`), so the resulting AppImage should be treated as carrying **GPL obligations** unless rebuilt against an LGPL-only FFmpeg.
-- **Flatpak (`io.github.ghostdmi.GHostDMI.yml`):** Depends on `org.freedesktop.Platform.ffmpeg-full` (supplied separately by the user's Flatpak runtime, not bundled into the GHostDMI app tarball).
+- **AppImage (`ubuntu-24.04`):** Bundles FFmpeg (`libavcodec`, `libavutil`, `libswscale`, `libswresample`), `libopus`, OpenSSL (`libssl`, `libcrypto`), and transitive shared libraries pulled in by `linuxdeploy` while excluding host GPU drivers. Compliance files (`LICENSE`, `THIRD_PARTY_NOTICES.md`, `licenses/`, and `SOURCE_OFFER.txt` with `dpkg-query` source package versions) are placed under `usr/share/doc/ghostdmi/`.
+- **Flatpak (`io.github.ghostdmi.GHostDMI.yml`):** Depends on `org.freedesktop.Platform.ffmpeg-full` (supplied separately by the user's Flatpak runtime, not bundled inside the GHostDMI app tarball).
 - **System libraries dynamically linked from the host OS:** `libpipewire-0.3` (MIT), `libspa-0.2` (MIT), `libsystemd` / `sd-bus` (LGPL-2.1-or-later), `libdrm` (MIT), `glibc` (LGPL-2.1-or-later).
 
-## Action Required Before Promoting Binary Downloads
+## Building Without GPL Components
 
-Because the current Windows ZIP explicitly ships `libx264-165.dll` alongside an FFmpeg build configured with `x264` (and Linux AppImages bundle Ubuntu's FFmpeg), distributing those prebuilt binaries triggers **GPL obligations** (notably GPL-2.0-or-later or GPL-3.0-or-later if combined with Apache-2.0 OpenSSL 3.x — note the classic **GPLv2-only vs Apache-2.0** incompatibility if any component lacks the "or later" clause!).
+If you want to distribute an LGPL-only build yourself without `x264`, configure FFmpeg without `--enable-gpl` / `libx264` (relying on hardware encoders `h264_nvenc`, `h264_vaapi`, `h264_amf`, or `h264_qsv`).
 
-Choose one path before promoting prebuilt downloads broadly:
+## Written Offer for Corresponding Source
 
-1. **LGPL-only builds (simplest license posture):** Build FFmpeg without `--enable-gpl` / `x264` (rely on hardware encoders `h264_nvenc` / `h264_vaapi` / `h264_amf` / `h264_qsv`, or OpenH264 BSD-licensed software fallback), exclude `pkgconf-8.dll` from Windows packaging, and ship license texts for FFmpeg (LGPL), OpenSSL (Apache-2.0), Opus (BSD-3-Clause), and `libdatachannel` (MPL-2.0).
-2. **GPL-compliant builds:** Explicitly distribute prebuilt binaries under GPLv3+ (verify GPLv3 compatibility across every bundled library and FFmpeg configure flag), bundle full license texts (`licenses/` inside the AppImage and ZIP), and provide the corresponding source code (or written offer) for exact FFmpeg/x264/`vcpkg`/Ubuntu package versions used in each release.
+For at least three (3) years from the release date of any official GHostDMI binary archive, you may request the exact corresponding source code for GHostDMI and all bundled GPL/LGPL components by opening an issue at:
 
-Run `linuxdeploy` / `ldd` on each release AppImage and `Get-ChildItem` on each Windows ZIP during release prep to keep this inventory exact.
+https://github.com/Sathyanarayanaa-T/GHostDMI/issues

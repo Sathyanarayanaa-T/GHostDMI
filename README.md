@@ -80,6 +80,6 @@ See [docs/architecture.md](docs/architecture.md) for the security model, reposit
 
 ## Contributing & License
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md), and [CHANGELOG.md](CHANGELOG.md). Licensed under the **MIT License** — see [LICENSE](LICENSE). Bundled binary dependency notices and GPL considerations are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md), and [CHANGELOG.md](CHANGELOG.md). GHostDMI source code is **MIT** ([LICENSE](LICENSE)); prebuilt binaries bundle GPL-licensed FFmpeg/`x264` with OpenSSL 3.x and are distributed under **GPL-3.0-or-later** with `licenses/` and `SOURCE_OFFER.txt` inside each archive (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 
 Design documents: [HLD.pdf](documentations/HLD.pdf) ([source](documentations/HLD.tex)) · [Phased Execution Plan](documentations/ghostdmi_phased_execution_plan.pdf) ([source](documentations/ghostdmi_phased_execution_plan.tex)) · [Testing & Verification Architecture](documentations/ghostdmi_testing_verification_architecture.pdf) ([source](documentations/ghostdmi_testing_verification_architecture.tex))
