@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Stage and optionally package a portable Linux AppImage for GHostDMI.
 #
-# Recommended glibc baseline: build release AppImages on Ubuntu 22.04 LTS
-# (glibc 2.35) so the binary runs cleanly across Ubuntu LTS, Fedora, and
-# Arch/CachyOS. Never bundles libcuda, libnvidia-encode, or libnvcuvid.
+# Built on Ubuntu 24.04 (glibc 2.38+). Never bundles libcuda, libnvidia-encode,
+# or libnvcuvid. Bundles LICENSE, THIRD_PARTY_NOTICES.md, licenses/, and a
+# generated SOURCE_OFFER.txt (GPL-3.0-or-later written offer + library inventory).
 #
 # Usage:
 #   packaging/linux/build-appimage.sh [options]
@@ -33,6 +33,67 @@ usage() {
 die() {
     echo "build-appimage: error: $*" >&2
     exit 1
+}
+
+write_source_offer() {
+    local doc_dir="$1"
+    local commit_sha build_date offer_file
+    commit_sha="$(git -C "${REPO_ROOT}" rev-parse HEAD 2>/dev/null || echo "unknown")"
+    build_date="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+    offer_file="${doc_dir}/SOURCE_OFFER.txt"
+
+    {
+        echo "GHostDMI ${VERSION} (Linux x86_64 AppImage) - License & Corresponding Source Offer"
+        echo "=================================================================================="
+        echo ""
+        echo "Build Date (UTC): ${build_date}"
+        echo "GHostDMI Commit : ${commit_sha}"
+        echo "Repository      : https://github.com/Sathyanarayanaa-T/GHostDMI"
+        echo ""
+        echo "Licensing Summary"
+        echo "-----------------"
+        echo "GHostDMI's own source code is licensed under the MIT License (see LICENSE)."
+        echo "Prebuilt Linux AppImages bundle system FFmpeg/codec libraries (which may"
+        echo "include GPL components such as libx264) alongside Apache-2.0 OpenSSL,"
+        echo "BSD-3-Clause libopus, and MPL-2.0 libdatachannel. Accordingly, this"
+        echo "AppImage distribution as a whole is conveyed under the GNU General Public"
+        echo "License v3.0 or later (licenses/GPL-3.0-or-later.txt)."
+        echo ""
+        echo "Written Offer for Corresponding Source (GPLv3 Section 6(b))"
+        echo "-----------------------------------------------------------"
+        echo "For at least three (3) years from the release date of this AppImage, the"
+        echo "complete corresponding source code for GHostDMI and all bundled GPL/LGPL"
+        echo "components listed below will be provided at no charge beyond reasonable"
+        echo "distribution cost by opening a request at:"
+        echo "  https://github.com/Sathyanarayanaa-T/GHostDMI/issues"
+        echo ""
+        echo "Upstream Source Repositories"
+        echo "----------------------------"
+        echo "- GHostDMI       : https://github.com/Sathyanarayanaa-T/GHostDMI"
+        echo "- libdatachannel : https://github.com/paullouisageneau/libdatachannel (tag v0.25.0)"
+        echo "- FFmpeg / x264 / OpenSSL / Opus : see host distro source packages below"
+        echo ""
+        echo "Bundled Shared Libraries (usr/lib)"
+        echo "----------------------------------"
+        if [[ -d "${APPDIR}/usr/lib" ]]; then
+            find "${APPDIR}/usr/lib" -maxdepth 2 -type f -name '*.so*' | sort | while read -r lib; do
+                local rel hash pkg_info
+                rel="${lib#"${APPDIR}/"}"
+                hash="$(sha256sum "${lib}" | awk '{print $1}')"
+                pkg_info=""
+                if command -v dpkg-query >/dev/null 2>&1; then
+                    local pkg
+                    pkg="$(dpkg-query -S "/usr/lib/x86_64-linux-gnu/$(basename "${lib}")" 2>/dev/null | head -n1 | cut -d: -f1 || true)"
+                    if [[ -n "${pkg}" ]]; then
+                        pkg_info="  [$(dpkg-query -W -f='${Package}=${Version} source=${Source}' "${pkg}" 2>/dev/null || true)]"
+                    fi
+                fi
+                echo "${hash}  ${rel}${pkg_info}"
+            done
+        else
+            echo "(stage-only: no shared libraries bundled by linuxdeploy)"
+        fi
+    } > "${offer_file}"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -101,7 +162,8 @@ fi
 echo "build-appimage: staging AppDir at ${APPDIR}"
 rm -rf "${APPDIR}"
 mkdir -p "${APPDIR}/usr/share/applications" \
-         "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
+         "${APPDIR}/usr/share/icons/hicolor/scalable/apps" \
+         "${APPDIR}/usr/share/doc/ghostdmi"
 
 cmake --install "${BUILD_DIR}" --prefix "${APPDIR}/usr" --component ghostdmi
 
@@ -112,10 +174,20 @@ install -m 0644 "${SCRIPT_DIR}/ghostdmi.png" "${APPDIR}/ghostdmi.png"
 install -m 0644 "${SCRIPT_DIR}/ghostdmi.png" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/ghostdmi.png"
 cp "${SCRIPT_DIR}/ghostdmi.png" "${APPDIR}/.DirIcon"
 
+# Stage licensing and compliance files (GPL-3.0-or-later for bundled binaries; MIT for GHostDMI source).
+[[ -d "${REPO_ROOT}/licenses" ]] || die "missing repository licenses directory: ${REPO_ROOT}/licenses"
+install -m 0644 "${REPO_ROOT}/LICENSE" "${APPDIR}/usr/share/doc/ghostdmi/LICENSE"
+install -m 0644 "${REPO_ROOT}/THIRD_PARTY_NOTICES.md" "${APPDIR}/usr/share/doc/ghostdmi/THIRD_PARTY_NOTICES.md"
+cp -r "${REPO_ROOT}/licenses" "${APPDIR}/usr/share/doc/ghostdmi/licenses"
+write_source_offer "${APPDIR}/usr/share/doc/ghostdmi"
+
 # Sanity checks for required self-contained bundle assets.
 [[ -x "${APPDIR}/usr/bin/ghostdmi" ]] || die "staged binary missing: ${APPDIR}/usr/bin/ghostdmi"
 [[ -f "${APPDIR}/usr/share/ghostdmi/web/index.html" ]] || die "staged web assets missing: ${APPDIR}/usr/share/ghostdmi/web/index.html"
 [[ -x "${APPDIR}/usr/share/ghostdmi/ghostdmi-firewall.sh" ]] || die "staged firewall script missing: ${APPDIR}/usr/share/ghostdmi/ghostdmi-firewall.sh"
+[[ -f "${APPDIR}/usr/share/doc/ghostdmi/THIRD_PARTY_NOTICES.md" ]] || die "staged THIRD_PARTY_NOTICES.md missing"
+[[ -f "${APPDIR}/usr/share/doc/ghostdmi/SOURCE_OFFER.txt" ]] || die "staged SOURCE_OFFER.txt missing"
+[[ -f "${APPDIR}/usr/share/doc/ghostdmi/licenses/GPL-3.0-or-later.txt" ]] || die "staged GPL-3.0-or-later.txt missing"
 
 # Enforce zero hard-linked proprietary GPU libraries.
 READELF_BIN="$(command -v readelf || true)"
@@ -140,7 +212,6 @@ if command -v objdump >/dev/null 2>&1; then
         | sort -Vu | tail -n 1 || true)"
     if [[ -n "${MAX_GLIBC}" ]]; then
         echo "build-appimage: note: highest required glibc symbol is ${MAX_GLIBC}"
-        echo "build-appimage: note: build release AppImages on Ubuntu 22.04 LTS (GLIBC_2.35) for widest distro compatibility"
     fi
 fi
 
@@ -153,9 +224,8 @@ fi
 if command -v linuxdeploy >/dev/null 2>&1; then
     echo "build-appimage: packaging with linuxdeploy -> ${OUTPUT}"
     mkdir -p "$(dirname "${OUTPUT}")"
-    # Keep host GPU/driver/display libraries unbundled so VA-API/Mesa/NVIDIA match the host OS.
+    # Populate bundled libraries first, refresh SOURCE_OFFER.txt with exact usr/lib hashes, then emit AppImage.
     APPIMAGE_EXTRACT_AND_RUN="${APPIMAGE_EXTRACT_AND_RUN:-1}" \
-    OUTPUT="${OUTPUT}" \
     linuxdeploy --appdir "${APPDIR}" \
         --executable "${APPDIR}/usr/bin/ghostdmi" \
         --desktop-file "${APPDIR}/ghostdmi.desktop" \
@@ -166,8 +236,7 @@ if command -v linuxdeploy >/dev/null 2>&1; then
         --exclude-library "libdrm*" \
         --exclude-library "libEGL*" \
         --exclude-library "libGL*" \
-        --exclude-library "libwayland*" \
-        --output appimage
+        --exclude-library "libwayland*"
 
     # Post-bundle sweep: refuse any forbidden proprietary GPU libraries pulled in transitively.
     if [[ -d "${APPDIR}/usr/lib" ]]; then
@@ -177,9 +246,17 @@ if command -v linuxdeploy >/dev/null 2>&1; then
             die "forbidden proprietary GPU library found inside ${APPDIR}/usr/lib after linuxdeploy"
         fi
     fi
+
+    # Refresh SOURCE_OFFER.txt now that linuxdeploy has populated usr/lib.
+    write_source_offer "${APPDIR}/usr/share/doc/ghostdmi"
+
+    APPIMAGE_EXTRACT_AND_RUN="${APPIMAGE_EXTRACT_AND_RUN:-1}" \
+    OUTPUT="${OUTPUT}" \
+    linuxdeploy --appdir "${APPDIR}" --output appimage
 elif command -v appimagetool >/dev/null 2>&1; then
     echo "build-appimage: packaging with appimagetool -> ${OUTPUT}"
     mkdir -p "$(dirname "${OUTPUT}")"
+    write_source_offer "${APPDIR}/usr/share/doc/ghostdmi"
     APPIMAGE_EXTRACT_AND_RUN="${APPIMAGE_EXTRACT_AND_RUN:-1}" \
     ARCH=x86_64 \
     appimagetool "${APPDIR}" "${OUTPUT}"

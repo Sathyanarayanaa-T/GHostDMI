@@ -14,7 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 - MkDocs Material GitHub Pages site (`mkdocs.yml`, `docs/`) with a monochrome dark-first theme, grouped left sidebar, hero + bento home page, and `docs/how-it-works.md` single-frame pipeline diagram (`docs/assets/frame-pipeline.svg`).
-- Community and compliance files: `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`, GitHub issue forms, PR template, and Dependabot config.
+- Community and compliance files: `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`, `licenses/` (official SPDX + `libopus` texts), GitHub issue forms, PR template, and Dependabot config.
+- Automated GPL-3.0-or-later binary compliance in `packaging/windows/package-windows.ps1` and `packaging/linux/build-appimage.sh`: bundles `LICENSE`, `THIRD_PARTY_NOTICES.md`, `licenses/`, and a generated `SOURCE_OFFER.txt` (commit SHA, library/DLL SHA-256 inventory, `vcpkg`/`dpkg` versions, and GPLv3 Section 6(b) 3-year written source offer); excludes accidental `pkgconf*.dll` from Windows ZIPs; verifies compliance files in `ci.yml` and `release.yml`.
 
 ## [0.1.0] - 2026-12-31
 
