@@ -35,7 +35,7 @@
 \begin{document}
 
 \begin{center}
-    {\LARGE\bfseries\color{PrimaryBlue} High-Level Design (HLD): Low-Latency Game Streaming Service}\\[6pt]
+    {\LARGE\bfseries\color{PrimaryBlue} High-Level Design (HLD): GHostDMI — Possess your TV.}\\[6pt]
     {\large Cross-Platform (Linux \& Windows) 1080p60 Host-to-Browser Architecture}\\[10pt]
 \end{center}
 
@@ -270,7 +270,7 @@ public:
 \subsection{Runtime Hardware Probing \& Encoder Fallback}
 To prevent crashes on older drivers or non-NVIDIA systems without hard-linking proprietary SDKs, the encoder factory probes backends exclusively through FFmpeg (\texttt{libavcodec}) in priority order at startup (never calling \texttt{libnvidia-encode.so.1} or \texttt{nvEncodeAPI64.dll} directly):
 \begin{enumerate}
-    \item \textbf{NVENC (\texttt{h264\_nvenc}):} FFmpeg loads the driver runtime dynamically on demand. LLGSS disables B-frames and lookahead, and retries with reduced low-latency option sets if an older GPU/driver rejects a flag.
+    \item \textbf{NVENC (\texttt{h264\_nvenc}):} FFmpeg loads the driver runtime dynamically on demand. GHostDMI disables B-frames and lookahead, and retries with reduced low-latency option sets if an older GPU/driver rejects a flag.
     \item \textbf{Vendor Hardware Fallback:} Probes \texttt{h264\_vaapi} (Linux AMD/Intel via Mesa, supporting \texttt{AV\_PIX\_FMT\_DRM\_PRIME} zero-copy import) or \texttt{h264\_amf} / \texttt{h264\_qsv} (Windows).
     \item \textbf{Software Fallback:} Falls back to \texttt{libx264} with \texttt{preset=ultrafast}, \texttt{tune=zerolatency}, and explicit \texttt{x264-params} so the SPS \texttt{profile-level-id} matches the negotiated WebRTC SDP offer.
 \end{enumerate}

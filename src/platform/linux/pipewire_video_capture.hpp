@@ -16,7 +16,7 @@
 #include "platform/linux/raii_fd.hpp"
 #include "platform/linux/spa_format_parser.hpp"
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 
 struct PipeWireVideoCaptureOptions {
     uint32_t node_id = 0;                 // PipeWire target stream node_id (0 = PW_ID_ANY)
@@ -38,7 +38,7 @@ struct PipeWireVideoStats {
     uint64_t renegotiations = 0;
 };
 
-/// PipeWire screen capture adapter implementing `llgss::core::IVideoCapture`.
+/// PipeWire screen capture adapter implementing `ghostdmi::core::IVideoCapture`.
 ///
 /// Negotiates DMA-BUF with modifier discovery (`SPA_POD_PROP_FLAG_DONT_FIXATE`) first,
 /// wrapping frames into zero-copy `PixelFormat::kDmaBuf` `GpuFrame` handles with `noexcept`
@@ -101,4 +101,4 @@ private:
     std::atomic<uint64_t> renegotiations_{0};
 };
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

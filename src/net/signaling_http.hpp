@@ -9,7 +9,7 @@
 #include "net/http_static.hpp"
 #include "net/signaling_socket.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 
 struct SignalingHttpContext {
     std::filesystem::path web_dir;
@@ -38,7 +38,7 @@ struct SignalingHttpContext {
 [[nodiscard]] bool IsAllowedWebSocketOrigin(std::string_view origin_header,
                                             std::string_view host_header) noexcept;
 
-/// Checks pairing token from `?token=`, `Authorization: Bearer <tok>`, or `X-LLGSS-Token`.
+/// Checks pairing token from `?token=`, `Authorization: Bearer <tok>`, or `X-GHostDMI-Token`.
 [[nodiscard]] bool IsAuthorizedTokenRequest(const HttpRequestHead& head,
                                             std::string_view expected_token) noexcept;
 
@@ -47,4 +47,4 @@ void HandleSignalingHttpRequest(SignalingClientConn& conn,
                                 const HttpRequestHead& head,
                                 const SignalingHttpContext& ctx);
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

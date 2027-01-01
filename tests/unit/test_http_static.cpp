@@ -6,20 +6,20 @@
 
 #include "net/http_static.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 class TempWebRoot {
 public:
     TempWebRoot() {
-        dir_ = std::filesystem::temp_directory_path() / "llgss_test_web_root";
+        dir_ = std::filesystem::temp_directory_path() / "ghostdmi_test_web_root";
         std::error_code ec;
         std::filesystem::remove_all(dir_, ec);
         std::filesystem::create_directories(dir_ / "assets");
         std::ofstream(dir_ / "index.html") << "<html></html>";
         std::ofstream(dir_ / "app.js") << "// js";
         std::ofstream(dir_ / "assets" / "style.css") << "body {}";
-        outside_file_ = std::filesystem::temp_directory_path() / "llgss_test_secret.txt";
+        outside_file_ = std::filesystem::temp_directory_path() / "ghostdmi_test_secret.txt";
         std::ofstream(outside_file_) << "secret";
         std::filesystem::create_symlink(outside_file_, dir_ / "escape.txt", ec);
     }
@@ -64,9 +64,9 @@ TEST(HttpStaticTest, ResolvesValidAssetsAndBlocksTraversal) {
     EXPECT_EQ(css->filename(), "style.css");
 
     // Traversal and unsafe paths must be rejected.
-    EXPECT_FALSE(ResolveStaticAssetPath(root.path(), "/../llgss_test_secret.txt").has_value());
-    EXPECT_FALSE(ResolveStaticAssetPath(root.path(), "/assets/../../llgss_test_secret.txt").has_value());
-    EXPECT_FALSE(ResolveStaticAssetPath(root.path(), "/%2e%2e/llgss_test_secret.txt").has_value());
+    EXPECT_FALSE(ResolveStaticAssetPath(root.path(), "/../ghostdmi_test_secret.txt").has_value());
+    EXPECT_FALSE(ResolveStaticAssetPath(root.path(), "/assets/../../ghostdmi_test_secret.txt").has_value());
+    EXPECT_FALSE(ResolveStaticAssetPath(root.path(), "/%2e%2e/ghostdmi_test_secret.txt").has_value());
     EXPECT_FALSE(ResolveStaticAssetPath(root.path(), "/..%2findex.html").has_value());
     EXPECT_FALSE(ResolveStaticAssetPath(root.path(), "/assets\\..\\index.html").has_value());
     EXPECT_FALSE(ResolveStaticAssetPath(root.path(), std::string_view("/index.html\0.png", 16)).has_value());
@@ -104,4 +104,4 @@ TEST(HttpStaticTest, ParseRequestHeadAndFormatResponse) {
 }
 
 } // namespace
-} // namespace llgss::net
+} // namespace ghostdmi::net

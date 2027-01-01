@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 
 DxgiAcquireOutcome ClassifyDxgiHresult(uint32_t hr) noexcept {
     switch (hr) {
@@ -187,4 +187,4 @@ DxgiRecoverySnapshot DxgiRecoveryStateMachine::Snapshot() const noexcept {
     };
 }
 
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

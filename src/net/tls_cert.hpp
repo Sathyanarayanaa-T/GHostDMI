@@ -6,7 +6,7 @@
 
 struct ssl_ctx_st;
 
-namespace llgss::net {
+namespace ghostdmi::net {
 
 struct SslCtxDeleter {
     void operator()(ssl_ctx_st* ctx) const noexcept;
@@ -21,4 +21,4 @@ using TlsContextPtr = std::unique_ptr<ssl_ctx_st, SslCtxDeleter>;
     const std::vector<std::string>& lan_ips,
     std::string& error_out);
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Adds a Start Menu shortcut (and optional Desktop shortcut) for LLGSS so you
+    Adds a Start Menu shortcut (and optional Desktop shortcut) for GHostDMI so you
     can launch the Host Control UI without opening a terminal.
 #>
 param(
@@ -8,28 +8,28 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
-$ExePath = Join-Path $PSScriptRoot "llgss.exe"
+$ExePath = Join-Path $PSScriptRoot "ghostdmi.exe"
 if (-not (Test-Path $ExePath)) {
-    throw "llgss.exe not found next to this script ($ExePath)."
+    throw "ghostdmi.exe not found next to this script ($ExePath)."
 }
 
 $Shell = New-Object -ComObject WScript.Shell
-$StartMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\LLGSS.lnk"
+$StartMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\GHostDMI.lnk"
 $Shortcut = $Shell.CreateShortcut($StartMenu)
 $Shortcut.TargetPath = $ExePath
 $Shortcut.Arguments = "--ui"
 $Shortcut.WorkingDirectory = $PSScriptRoot
-$Shortcut.Description = "LLGSS Low-Latency Game Streaming Service"
+$Shortcut.Description = "GHostDMI — Possess your TV."
 $Shortcut.Save()
 Write-Host "Created Start Menu shortcut: $StartMenu"
 
 if ($Desktop) {
-    $DesktopPath = Join-Path ([Environment]::GetFolderPath("Desktop")) "LLGSS.lnk"
+    $DesktopPath = Join-Path ([Environment]::GetFolderPath("Desktop")) "GHostDMI.lnk"
     $DShortcut = $Shell.CreateShortcut($DesktopPath)
     $DShortcut.TargetPath = $ExePath
     $DShortcut.Arguments = "--ui"
     $DShortcut.WorkingDirectory = $PSScriptRoot
-    $DShortcut.Description = "LLGSS Low-Latency Game Streaming Service"
+    $DShortcut.Description = "GHostDMI — Possess your TV."
     $DShortcut.Save()
     Write-Host "Created Desktop shortcut: $DesktopPath"
 }

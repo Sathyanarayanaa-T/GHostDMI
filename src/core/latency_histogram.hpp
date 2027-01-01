@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace llgss::core {
+namespace ghostdmi::core {
 
 struct LatencyPercentiles {
     double p50_ms = 0.0;
@@ -74,4 +74,4 @@ private:
     std::atomic<uint64_t> max_us_{0};
 };
 
-} // namespace llgss::core
+} // namespace ghostdmi::core

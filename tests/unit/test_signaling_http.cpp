@@ -2,7 +2,7 @@
 
 #include "net/signaling_http.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 
 TEST(SignalingHttpSecurityTest, ValidatesWebSocketOriginAgainstHost) {
     // Missing Origin allowed for non-browser CLI/test clients.
@@ -43,11 +43,11 @@ TEST(SignalingHttpSecurityTest, ExtractsAndVerifiesPairingToken) {
     EXPECT_TRUE(IsAuthorizedTokenRequest(head, tok));
 
     head.headers.clear();
-    head.headers["x-llgss-token"] = tok;
+    head.headers["x-ghostdmi-token"] = tok;
     EXPECT_TRUE(IsAuthorizedTokenRequest(head, tok));
 
     head.headers.clear();
     EXPECT_FALSE(IsAuthorizedTokenRequest(head, tok));
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

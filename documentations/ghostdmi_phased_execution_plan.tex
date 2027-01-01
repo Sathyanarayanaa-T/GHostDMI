@@ -35,7 +35,7 @@
 \begin{document}
 
 \begin{center}
-    {\LARGE\bfseries\color{PrimaryBlue} LLGSS Phased Execution Plan}\\[6pt]
+    {\LARGE\bfseries\color{PrimaryBlue} GHostDMI Phased Execution Plan}\\[6pt]
     {\large Incremental Delivery Roadmap for IDE Coding Agents (Phases 0--7)}\\[10pt]
 \end{center}
 
@@ -45,14 +45,14 @@
 \begin{tabularx}{\textwidth}{l X l X}
 \toprule
 \textbf{Document Type} & Engineering Execution Plan & \textbf{Source Spec} & \texttt{documentations/HLD.tex} \\
-\textbf{Test Spec} & \texttt{llgss\_\allowbreak{}testing\_\allowbreak{}verification\_\allowbreak{}architecture.tex} & \textbf{Workflow} & 1 Phase per Branch/PR + CTest Gates \\
+\textbf{Test Spec} & \texttt{ghostdmi\_\allowbreak{}testing\_\allowbreak{}verification\_\allowbreak{}architecture.tex} & \textbf{Workflow} & 1 Phase per Branch/PR + CTest Gates \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Execution Rules \& Pre-Coding Gap Closures}
 
-This document breaks the LLGSS v1 implementation into eight sequential phases (Phases 0--7). Each phase is scoped to be independently verifiable by an IDE coding agent without requiring a live Wayland session, physical GPU, or LG TV for core CI checks.
+This document breaks the GHostDMI v1 implementation into eight sequential phases (Phases 0--7). Each phase is scoped to be independently verifiable by an IDE coding agent without requiring a live Wayland session, physical GPU, or LG TV for core CI checks.
 
 \subsection{Agent Execution Rules}
 \begin{itemize}
@@ -64,7 +64,7 @@ This document breaks the LLGSS v1 implementation into eight sequential phases (P
 \section{Target Repository Layout}
 
 \begin{lstlisting}[caption={Cross-Platform Repository Structure}]
-LLGSS/
+GHostDMI/
 +-- CMakeLists.txt
 +-- CMakePresets.json              # linux-debug, linux-asan, linux-tsan, windows-msvc-*
 +-- spikes/webos_webrtc_probe/     # Phase 0 LG TV browser validation spike

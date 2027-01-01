@@ -12,7 +12,7 @@
 
 #include "platform/linux/portal_token_store.hpp"
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 namespace {
 
 constexpr const char* kPortalService = "org.freedesktop.portal.Desktop";
@@ -411,8 +411,8 @@ bool XdgPortalSession::Open(const PortalSessionOptions& options, PortalStreamInf
     // 1. CreateSession
     std::string session_handle;
     {
-        const std::string handle_token = NextToken("llgss_req");
-        const std::string session_token = NextToken("llgss_sess");
+        const std::string handle_token = NextToken("ghostdmi_req");
+        const std::string session_token = NextToken("ghostdmi_sess");
         sd_bus_message* raw_msg = nullptr;
         rc = sd_bus_message_new_method_call(raw_bus,
                                             &raw_msg,
@@ -449,7 +449,7 @@ bool XdgPortalSession::Open(const PortalSessionOptions& options, PortalStreamInf
     const std::optional<std::string> stored_token = LoadPortalToken(resolved_token_path);
     const bool had_restore_token = stored_token.has_value();
     {
-        const std::string handle_token = NextToken("llgss_req");
+        const std::string handle_token = NextToken("ghostdmi_req");
         sd_bus_message* raw_msg = nullptr;
         rc = sd_bus_message_new_method_call(raw_bus,
                                             &raw_msg,
@@ -491,7 +491,7 @@ bool XdgPortalSession::Open(const PortalSessionOptions& options, PortalStreamInf
     // 3. Start
     PortalResponseWaiter start_waiter;
     {
-        const std::string handle_token = NextToken("llgss_req");
+        const std::string handle_token = NextToken("ghostdmi_req");
         sd_bus_message* raw_msg = nullptr;
         rc = sd_bus_message_new_method_call(raw_bus,
                                             &raw_msg,
@@ -621,4 +621,4 @@ void XdgPortalSession::Stop() noexcept {
     }
 }
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

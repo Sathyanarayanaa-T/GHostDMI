@@ -4,7 +4,7 @@
 
 namespace {
 
-using namespace llgss::platform::linux_cap;
+using namespace ghostdmi::platform::linux_cap;
 
 TEST(DmaBufFallbackTest, NormalZeroCopyAndForceShmModes) {
     DmaBufFallbackStateMachine sm(/*force_shm=*/false);

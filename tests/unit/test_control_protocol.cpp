@@ -2,7 +2,7 @@
 
 #include "net/control_protocol.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 
 TEST(ControlProtocolTest, ValidatesDefaultConfig) {
     ControlStreamConfig cfg;
@@ -87,8 +87,8 @@ TEST(ControlProtocolTest, AppliesPartialJsonPatchAndRejectsUnknownKey) {
 }
 
 TEST(ControlProtocolTest, EscapesAndInjectsCsrfToken) {
-    const std::string html = R"(<meta name="llgss-csrf" content="__LLGSS_CSRF_TOKEN__">)";
-    EXPECT_EQ(InjectCsrfToken(html, "abc123"), R"(<meta name="llgss-csrf" content="abc123">)");
+    const std::string html = R"(<meta name="ghostdmi-csrf" content="__GHOSTDMI_CSRF_TOKEN__">)";
+    EXPECT_EQ(InjectCsrfToken(html, "abc123"), R"(<meta name="ghostdmi-csrf" content="abc123">)");
 
     ControlStatusSnapshot snap;
     snap.state = "waiting_for_viewer";
@@ -99,4 +99,4 @@ TEST(ControlProtocolTest, EscapesAndInjectsCsrfToken) {
     EXPECT_NE(js.find(R"("display_id":"\\\\.\\DISPLAY1")"), std::string::npos);
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

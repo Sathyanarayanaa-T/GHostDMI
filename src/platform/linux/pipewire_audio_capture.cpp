@@ -16,7 +16,7 @@
 
 #include "core/clock.hpp"
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 namespace {
 
 constexpr std::size_t kMaxPendingAudioFrames = 16;
@@ -136,7 +136,7 @@ struct PipeWireAudioCapture::Impl {
                         info.info.raw.rate == owner->format_.sample_rate &&
                         info.info.raw.channels == owner->format_.channels;
 
-        std::cout << "[llgss][pw-audio] format: "
+        std::cout << "[ghostdmi][pw-audio] format: "
                   << (is_f32 ? "F32" : (is_s16 ? "S16" : ("other(" + std::to_string(info.info.raw.format) + ")")))
                   << " rate=" << info.info.raw.rate
                   << " ch=" << info.info.raw.channels
@@ -182,7 +182,7 @@ struct PipeWireAudioCapture::Impl {
         if (!supported || ch != owner->format_.channels) {
             if (!logged_format_mismatch) {
                 logged_format_mismatch = true;
-                std::cerr << "[llgss][pw-audio] dropping audio buffer due to unsupported negotiated format\n";
+                std::cerr << "[ghostdmi][pw-audio] dropping audio buffer due to unsupported negotiated format\n";
             }
             pw_stream_queue_buffer(stream, pw_buf);
             return;
@@ -195,7 +195,7 @@ struct PipeWireAudioCapture::Impl {
 
         if (!logged_first_buffer && n_frames > 0) {
             logged_first_buffer = true;
-            std::cout << "[llgss][pw-audio] first buffer: bytes=" << n_bytes
+            std::cout << "[ghostdmi][pw-audio] first buffer: bytes=" << n_bytes
                       << " frames=" << n_frames
                       << " ch=" << ch
                       << " fmt=" << (is_f32 ? "F32" : "S16") << '\n';
@@ -265,7 +265,7 @@ bool PipeWireAudioCapture::Initialize(const core::AudioFormat& format) {
 
     pw_init(nullptr, nullptr);
 
-    impl->loop = pw_thread_loop_new("llgss-pw-audio", nullptr);
+    impl->loop = pw_thread_loop_new("ghostdmi-pw-audio", nullptr);
     if (impl->loop == nullptr) {
         std::lock_guard<std::mutex> lock(error_mutex_);
         last_error_ = "pw_thread_loop_new failed for audio";
@@ -343,7 +343,7 @@ bool PipeWireAudioCapture::Initialize(const core::AudioFormat& format) {
         pw_properties_set(props, PW_KEY_TARGET_OBJECT, options_.target_node.c_str());
     }
 
-    impl->stream = pw_stream_new(impl->core, "llgss-audio-capture", props);
+    impl->stream = pw_stream_new(impl->core, "ghostdmi-audio-capture", props);
     if (impl->stream == nullptr) {
         destroy_partial();
         std::lock_guard<std::mutex> lock(error_mutex_);
@@ -495,4 +495,4 @@ std::string PipeWireAudioCapture::last_error() const {
     return last_error_;
 }
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

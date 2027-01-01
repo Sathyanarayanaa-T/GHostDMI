@@ -2,7 +2,7 @@
 
 ## 5-Tier CTest Pyramid
 
-LLGSS organizes verification across five CTest labels: `unit`, `sanitizer`, `integration`, `hil`, and `e2e`.
+GHostDMI organizes verification across five CTest labels: `unit`, `sanitizer`, `integration`, `hil`, and `e2e`.
 
 === "Linux"
 
@@ -40,30 +40,30 @@ LLGSS organizes verification across five CTest labels: `unit`, `sanitizer`, `int
 
 ### Expected Test Notes
 
-- `llgss_pipewire_audio_loopback`, `llgss_linux_capture_hil`, and `llgss_windows_capture_hil` skip cleanly (exit `77`) in headless environments without a live desktop/audio session.
-- `llgss_e2e_webrtc` and `llgss_e2e_control_ui` skip cleanly (exit `77`) when Python `playwright` is not installed.
-- Under `linux-tsan` with OpenSSL 4.x (`libcrypto.so.4`), `WebRtcLoopbackTest` and `Phase5FaultInjectionTest` may report upstream races in uninstrumented OpenSSL/bundled `usrsctp`; Ubuntu 24.04 CI (OpenSSL 3.0) runs cleanly with zero races in LLGSS code.
+- `ghostdmi_pipewire_audio_loopback`, `ghostdmi_linux_capture_hil`, and `ghostdmi_windows_capture_hil` skip cleanly (exit `77`) in headless environments without a live desktop/audio session.
+- `ghostdmi_e2e_webrtc` and `ghostdmi_e2e_control_ui` skip cleanly (exit `77`) when Python `playwright` is not installed.
+- Under `linux-tsan` with OpenSSL 4.x (`libcrypto.so.4`), `WebRtcLoopbackTest` and `Phase5FaultInjectionTest` may report upstream races in uninstrumented OpenSSL/bundled `usrsctp`; Ubuntu 24.04 CI (OpenSSL 3.0) runs cleanly with zero races in GHostDMI code.
 
 ## Latency Benchmark & 30-Minute Soak
 
 `tests/e2e/benchmark_latency.py` polls `/metrics` and `VmRSS` over time, optionally driving a headless Playwright Chromium viewer:
 
 ```bash
-# Managed synthetic soak (launches llgss --synthetic + Playwright Chromium)
+# Managed synthetic soak (launches ghostdmi --synthetic + Playwright Chromium)
 python3 tests/e2e/benchmark_latency.py \
-  --binary ./build/linux-release/llgss \
+  --binary ./build/linux-release/ghostdmi \
   --web-dir ./web \
   --no-auth \
   --duration-sec 1800 \
   --require-browser \
-  --report-json /tmp/llgss_soak_report.json
+  --report-json /tmp/ghostdmi_soak_report.json
 
 # Attach to an already-running daemon
 python3 tests/e2e/benchmark_latency.py \
   --url http://127.0.0.1:8080 \
-  --pid $(pgrep -x llgss) \
+  --pid $(pgrep -x ghostdmi) \
   --duration-sec 1800 \
-  --report-json /tmp/llgss_live_soak_report.json
+  --report-json /tmp/ghostdmi_live_soak_report.json
 ```
 
 ## Build Packages Locally
@@ -90,8 +90,8 @@ python3 tests/e2e/benchmark_latency.py \
 
 ## CI & Release Workflows
 
-- **CI ([`.github/workflows/ci.yml`](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/.github/workflows/ci.yml)):** Runs on every push to `master`, pull request, and `workflow_call` from `release.yml` — `firewall-script-check`, `linux-debug` (unit/integration/E2E/linkage audit), `linux-asan`, `linux-tsan`, `linux-release-stage` (install + `AppDir --stage-only` + `/tmp` smoke test), and `windows-msvc` (Debug tests + Release portable ZIP artifact).
-- **Releases ([`.github/workflows/release.yml`](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/.github/workflows/release.yml)):** Triggered by pushing a `v*` tag (or manual `workflow_dispatch` with optional `dry_run=true`). Validates semver tag/version (refusing branch names like `master`), runs the full CI suite before building, downloads pinned `linuxdeploy` (`1-alpha-20251107-1`) with SHA-256 verification, and publishes `llgss-<version>-x86_64.AppImage`, `llgss-<version>-windows-x64.zip`, and unified `SHA256SUMS.txt`.
-- **Docs ([`.github/workflows/docs.yml`](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/.github/workflows/docs.yml)):** Runs `mkdocs build --strict` with pinned `mkdocs-material==9.8.3` on pull requests and pushes to `master` touching `docs/**`, `mkdocs.yml`, or the workflow file (plus manual `workflow_dispatch`), deploying to GitHub Pages only on non-PR runs.
+- **CI ([`.github/workflows/ci.yml`](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/.github/workflows/ci.yml)):** Runs on every push to `master`, pull request, and `workflow_call` from `release.yml` — `firewall-script-check`, `linux-debug` (unit/integration/E2E/linkage audit), `linux-asan`, `linux-tsan`, `linux-release-stage` (install + `AppDir --stage-only` + `/tmp` smoke test), and `windows-msvc` (Debug tests + Release portable ZIP artifact).
+- **Releases ([`.github/workflows/release.yml`](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/.github/workflows/release.yml)):** Triggered by pushing a `v*` tag (or manual `workflow_dispatch` with optional `dry_run=true`). Validates semver tag/version (refusing branch names like `master`), runs the full CI suite before building, downloads pinned `linuxdeploy` (`1-alpha-20251107-1`) with SHA-256 verification, and publishes `ghostdmi-<version>-x86_64.AppImage`, `ghostdmi-<version>-windows-x64.zip`, and unified `SHA256SUMS.txt`.
+- **Docs ([`.github/workflows/docs.yml`](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/.github/workflows/docs.yml)):** Runs `mkdocs build --strict` with pinned `mkdocs-material==9.8.3` on pull requests and pushes to `master` touching `docs/**`, `mkdocs.yml`, or the workflow file (plus manual `workflow_dispatch`), deploying to GitHub Pages only on non-PR runs.
 
 All workflow actions are SHA-pinned to Node 24-compatible (or composite) releases; Windows MSVC setup uses a built-in `vswhere.exe` / `vcvars64.bat` PowerShell step instead of a third-party action.

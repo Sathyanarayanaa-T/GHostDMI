@@ -7,7 +7,7 @@
 
 #include "core/network_config.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 
 /// Complete editable daemon configuration exposed by the loopback Host Control UI.
 /// Every CLI `--` flag maps directly to a field here.
@@ -137,4 +137,4 @@ struct ControlConfigParseResult {
 [[nodiscard]] std::string InjectCsrfToken(std::string_view html_template,
                                           std::string_view csrf_token);
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

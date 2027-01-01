@@ -12,7 +12,7 @@
 #include "core/clock.hpp"
 #include "core/video_types.hpp"
 
-namespace llgss::fakes {
+namespace ghostdmi::fakes {
 
 /// Headless deterministic NV12 video source emitting SMPTE-style color bars and
 /// a top-left high-contrast binary barcode encoding a magic header, 32-bit
@@ -106,4 +106,4 @@ private:
     std::atomic<uint64_t> last_capture_work_us_{0};
 };
 
-} // namespace llgss::fakes
+} // namespace ghostdmi::fakes

@@ -69,7 +69,7 @@ int main() {
         return kCTestSkipCode;
     }
 
-    const std::string sink_name = "llgss_test_sink_" + std::to_string(::getpid());
+    const std::string sink_name = "ghostdmi_test_sink_" + std::to_string(::getpid());
     const std::string load_cmd =
         "pactl load-module module-null-sink sink_name=" + sink_name +
         " rate=48000 channels=2 2>/dev/null";
@@ -86,12 +86,12 @@ int main() {
 
     const int baseline_fds = CountOpenFds();
 
-    llgss::platform::linux_cap::PipeWireAudioCaptureOptions opts;
+    ghostdmi::platform::linux_cap::PipeWireAudioCaptureOptions opts;
     opts.target_node = sink_name + ".monitor";
     opts.capture_sink = false;
-    llgss::platform::linux_cap::PipeWireAudioCapture capture(opts);
+    ghostdmi::platform::linux_cap::PipeWireAudioCapture capture(opts);
 
-    llgss::core::AudioFormat fmt;
+    ghostdmi::core::AudioFormat fmt;
     fmt.sample_rate = 48000;
     fmt.channels = 2;
     fmt.frame_samples = 480;
@@ -107,7 +107,7 @@ int main() {
     uint64_t prev_pts = 0;
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     while (captured < 20 && std::chrono::steady_clock::now() < deadline) {
-        llgss::core::AudioFrame frame;
+        ghostdmi::core::AudioFrame frame;
         if (!capture.AcquireFrame(frame, 200)) {
             continue;
         }

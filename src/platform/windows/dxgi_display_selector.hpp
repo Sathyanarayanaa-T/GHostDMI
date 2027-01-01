@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 
 /// Pure, OS-header-free description of a DXGI output candidate.
 struct DisplayDescriptor {
@@ -49,4 +49,4 @@ struct DisplaySelectionResult {
     const std::vector<DisplayDescriptor>& displays,
     std::string_view requested_id);
 
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

@@ -42,7 +42,7 @@ inline int CtrlPoll(pollfd* fds, nfds_t nfds, int timeout_ms) {
 
 #include "net/http_static.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 constexpr std::size_t kMaxCtrlHeaderBytes = 16384;
@@ -473,7 +473,7 @@ void ControlServer::HandleClient(std::uintptr_t client_sock_val) {
     }
 
     const std::string token_hdr(
-        head->GetHeader("x-llgss-token").value_or(std::string_view{}));
+        head->GetHeader("x-ghostdmi-token").value_or(std::string_view{}));
     HandleRoute(client_sock_val, head->method, head->target, head->path, body, token_hdr);
 }
 
@@ -660,4 +660,4 @@ void ControlServer::HandleRoute(std::uintptr_t client_sock_val,
     SendAll(cs, FormatCtrlResponse(405, "Method Not Allowed", "text/plain", "Method Not Allowed"));
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

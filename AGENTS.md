@@ -1,12 +1,12 @@
-# AGENTS.md — LLGSS Context & Handoff
+# AGENTS.md — GHostDMI Context & Handoff
 
 > Concise orientation file for AI coding sessions. Read **only** the referenced files you need for your current task—do not preload everything.
 
 ## Project Summary
-**LLGSS (Low-Latency Game Streaming Service)**: Self-hosted **C++20** daemon capturing 1080p60 video + 48 kHz stereo audio on Linux/Windows and streaming over LAN to an **LG webOS TV browser** via **WebRTC** (<40 ms glass-to-glass latency target, Game Mode).
+**GHostDMI (Possess your TV.)**: Self-hosted **C++20** daemon capturing 1080p60 video + 48 kHz stereo audio on Linux/Windows and streaming over LAN to an **LG webOS TV browser** via **WebRTC** (<40 ms glass-to-glass latency target, Game Mode).
 
-- **Remote:** `git@github.com:Sathyanarayanaa-T/LLGSS.git` (`origin`, branch `master`)
-- **Workspace:** repository root (run commands from the cloned `LLGSS/` directory)
+- **Remote:** `git@github.com:Sathyanarayanaa-T/GHostDMI.git` (`origin`, branch `master`)
+- **Workspace:** repository root (run commands from the cloned `GHostDMI/` directory)
 - **Stage:** Phase 7 implemented on branch `phase-7-packaging-ci-release` (all local Linux gates passed; ready for review before pushing/running CI & clean-distro/Windows release smoke).
 
 ## File Map (Read On Demand)
@@ -16,10 +16,10 @@
 | `README.md`, `CONTRIBUTING.md` | Concise repo overview, contributor rules, and links to docs | Editing public repo entry points |
 | `mkdocs.yml`, `docs/` | MkDocs Material user site (`index`, `how-it-works`, `install`, `usage`, `troubleshooting`, `architecture`, `testing`, `assets/`) | Editing GitHub Pages user guides |
 | `documentations/HLD.tex` | Source of truth: full v1 HLD (371 lines, 8 sections + refs) | Implementing components, interfaces, or changing architecture |
-| `documentations/llgss_phased_execution_plan.tex` | Phased build roadmap (Phases 0–7) & exit gates (`.pdf` compiled) | Before starting or finishing any phase |
-| `documentations/llgss_testing_verification_architecture.tex` | 5-tier test pyramid, fakes, sanitizers, SLA assertions (`.pdf` compiled) | Writing tests, fakes, or CI workflows |
+| `documentations/ghostdmi_phased_execution_plan.tex` | Phased build roadmap (Phases 0–7) & exit gates (`.pdf` compiled) | Before starting or finishing any phase |
+| `documentations/ghostdmi_testing_verification_architecture.tex` | 5-tier test pyramid, fakes, sanitizers, SLA assertions (`.pdf` compiled) | Writing tests, fakes, or CI workflows |
 | `documentations/code/tex_to_pdf.py` | Python wrapper compiling `.tex` → `.pdf` (`tectonic`) | Updating doc build pipeline |
-| `CMakeLists.txt` | Root C++20 build (`FetchContent` `libdatachannel` v0.25.0 + GTest v1.18.0, `pkg-config`, `COMPONENT llgss` install rules) | Adding targets, deps, or install rules |
+| `CMakeLists.txt` | Root C++20 build (`FetchContent` `libdatachannel` v0.25.0 + GTest v1.18.0, `pkg-config`, `COMPONENT ghostdmi` install rules) | Adding targets, deps, or install rules |
 | `CMakePresets.json` | Build, ASan/UBSan, TSan, Release, Windows MSVC presets & CTest config | Building or running verification gates |
 | `cmake/CheckNoProprietaryLinkage.cmake` | `readelf -d` audit blocking `libcuda`/`libnvidia-encode`/`libnvcuvid` | Auditing binary linkage |
 | `cmake/tsan_suppressions.txt` | Narrow TSan suppression for upstream `libdatachannel` v0.25.0 race | Running `linux-tsan` |
@@ -30,7 +30,7 @@
 | `src/platform/linux/` | Linux-only `UniqueFd`, `spa_format_parser`, `portal_token_store`, `dmabuf_fallback`, `firewall_manager` (`pkexec`), `XdgPortalSession`, `PipeWireVideoCapture`, `PipeWireAudioCapture` | Modifying Wayland/Portal capture, DMA-BUF fallback, firewall UI, or desktop audio |
 | `src/platform/windows/` | OS-agnostic `dxgi_cursor_compositor`, `dxgi_display_selector`, `dxgi_recovery_state`, `wasapi_resampler` + `WIN32`-only `DxgiVideoCapture` & `WasapiAudioCapture` | Modifying Windows DXGI/WASAPI capture, cursor, recovery, or resampling |
 | `web/` | Viewer (`index.html`, `app.js`) + loopback Host Control UI (`control.html`, `control.css`, `control.js`, `control-icon.svg`) | Updating browser/TV viewer or Host Control UI |
-| `scripts/linux/` | Unprivileged-daemon `ufw` lifecycle helpers (`llgss-firewall.sh`, `run-with-firewall.sh`, `llgss.service.example`) | Running LAN-only TV tests or deploying on Linux |
+| `scripts/linux/` | Unprivileged-daemon `ufw` lifecycle helpers (`ghostdmi-firewall.sh`, `run-with-firewall.sh`, `ghostdmi.service.example`) | Running LAN-only TV tests or deploying on Linux |
 | `packaging/` | Linux AppImage (`build-appimage.sh`, `AppRun`, `.desktop`, SVG) + Flatpak manifest; Windows `package-windows.ps1` | Packaging releases or auditing bundles |
 | `.github/workflows/` | `ci.yml` (Linux/Windows matrix), `release.yml` (tag/dry-run release), `docs.yml` (GitHub Pages MkDocs) | Updating CI, release, or docs automation |
 | `tests/fakes/` | Headless `SyntheticVideoCapture` (1080p60 NV12 barcode) & `SyntheticAudioCapture` (48 kHz 440 Hz) | Writing unit, integration, or E2E tests |
@@ -54,7 +54,7 @@
 8. **v1 Deferred (Keep Hooks):** Input injection (reserve WebRTC DataChannel) and virtual extended display (`DisplayTarget` handle). LAN only (no TURN).
 
 ## Test & Quality Gates (Mandatory Per Phase)
-- Implement **one phase per branch/PR** per `documentations/llgss_phased_execution_plan.tex`. Never mark a phase done until all cumulative gates pass:
+- Implement **one phase per branch/PR** per `documentations/ghostdmi_phased_execution_plan.tex`. Never mark a phase done until all cumulative gates pass:
   - **Unit + Integration:** `ctest --preset linux-debug -L "unit|integration" --output-on-failure`
   - **Sanitizers:** `ctest --preset linux-asan -L "unit|sanitizer"` and `ctest --preset linux-tsan -L "unit|sanitizer"`
   - **E2E (Phase 3+):** `ctest --preset linux-debug -L "e2e"`
@@ -68,12 +68,12 @@
 - **Dependencies:** `libopus` pkg-config module is `opus`; `libdatachannel` uses `PREFER_SYSTEM_LIB=OFF` (bundled `plog`/`usrsctp`/`libjuice`/`libsrtp`). OpenSSL 4.x returns `const X509_NAME*` from `X509_get_subject_name()`.
 - **FFmpeg 63 (`libavcodec` 63.24.100):** `FF_PROFILE_H264_*` is replaced by `AV_PROFILE_H264_*`; use `AV_FRAME_FLAG_KEY` over `key_frame`. Both `libx264` and `h264_nvenc` emit SPS `42c02a` (CB), `4d402a` (Main), `64002a` (High) for L4.2 — `MatchesProfileLevelId()` validates `profile_idc`/`level_idc` + RFC 6184 constraint flags.
 - **Telemetry / Soak:** `SyntheticVideoCapture` implements `LastCaptureWorkUs()` so `capture_ms` excludes 60 Hz pacing sleep; live `PipeWireVideoCapture` still uses `AcquireFrame` wall time until wired. `FFmpegVideoEncoder::SetBitrate()` updates `h264_nvenc` in-place and re-opens `libx264`/`VA-API` seamlessly. `benchmark_latency.py` runs `/metrics` + `VmRSS` smoke without Playwright (exits 77 only with `--require-browser`).
-- **TSan (`libdatachannel` v0.25.0):** `synchronized_stored_callback` is suppressed narrowly in `cmake/tsan_suppressions.txt`. Live DTLS+SCTP loopback tests (`WebRtcLoopbackTest`, `Phase5FaultInjectionTest`) hit uninstrumented OpenSSL 4.x (`libcrypto.so.4+0x233b37`) and bundled `usrsctp` (`sctp_output.c:7584`) — zero races in LLGSS code; do NOT broaden suppressions silently.
+- **TSan (`libdatachannel` v0.25.0):** `synchronized_stored_callback` is suppressed narrowly in `cmake/tsan_suppressions.txt`. Live DTLS+SCTP loopback tests (`WebRtcLoopbackTest`, `Phase5FaultInjectionTest`) hit uninstrumented OpenSSL 4.x (`libcrypto.so.4+0x233b37`) and bundled `usrsctp` (`sctp_output.c:7584`) — zero races in GHostDMI code; do NOT broaden suppressions silently.
 - **`libjuice` loopback:** `libdatachannel` skips `127.0.0.1` unless `rtc::Configuration::bindAddress = "127.0.0.1"` is explicitly set (`SignalingServer` forwards non-`0.0.0.0` `--bind` into `WebRtcTransportConfig::bind_address`).
-- **E2E (`Playwright`):** Arch `python-playwright` + Chromium installed (`llgss_e2e_webrtc` passes in ~3.5 s). Headless Chromium requires `--disable-features=WebRtcHideLocalIpsWithMdns` for loopback `recvonly` WebRTC. In `benchmark_latency.py`, cold NVENC first-frame warmup drops happen in `t=0..1s` (0 drops steady state); co-located Chromium decode raises `h264_nvenc` `encode_ms_p95` (~9 ms vs 5.3 ms standalone HIL).
-- **Linux capture deps / sandbox:** `libpipewire-0.3` 1.6.12, `libspa-0.2` 0.2, `libsystemd` 262 (`sd-bus`), `libdrm` 2.4.134. Build SPA pods with `spa_pod_builder_push_choice` (no C99 compound literals under `-Wpedantic`). Allow `framerate` `min=0/1` (Wayland portals emit variable `0/1`). Audio needs sample-accurate `pts_us` + burst headroom (`kAudioQueueCapacity=12`, `kMaxPendingAudioFrames=16`) for 1024–2048 sample quanta; client sets `playoutDelayHint`/`jitterBufferTarget=0`. `FFmpegVideoEncoder` imports `AV_PIX_FMT_DRM_PRIME` -> `h264_vaapi` (`libavutil/hwcontext_drm.h` under `#ifdef __linux__`); `h264_nvenc`/`libx264` trigger SHM fallback. In sandboxes `$XDG_RUNTIME_DIR` (`/run/user/$UID`) is unmounted, so `llgss_pipewire_audio_loopback` & `llgss_linux_capture_hil` skip (exit `77`).
-- **Firewall (`ufw`):** Active on dev host; use `scripts/linux/llgss-firewall.sh` (or `run-with-firewall.sh`) to open/close `LLGSS-MANAGED` LAN-only rules for `8080`/`8443` TCP and `50000:50031` UDP. Never run `sudo` inside the C++ daemon.
-- **Windows capture seam:** Pure `llgss_platform_windows_core` (`dxgi_cursor_compositor`, `dxgi_display_selector`, `dxgi_recovery_state`, `wasapi_resampler`) builds/tests on Linux & Windows; COM/DXGI/D3D11/WASAPI (`d3d11`, `dxgi`, `ole32`, `propsys`, `avrt`, `uuid`) are `WIN32`-gated. `FFmpegVideoEncoder` checks `IsD3D11VendorCompatibleWithBackend()` before `AV_HWDEVICE_TYPE_D3D11VA` (prevents `amdxx64.dll` AV on dual-GPU AMD-iGPU+NVIDIA-dGPU laptops), uses `ID3D11Multithread` locking, and reopens NV12 seamlessly on fallback. `DxgiVideoCapture` composites HW cursor (`COLOR`/`MASKED_COLOR`/`MONOCHROME`) and caches desktop frames for mouse-only updates. MSVC builds need `NOMINMAX`, parenthesized `(std::numeric_limits<int>::max)()`, and `<initguid.h>` before `<mmdeviceapi.h>`.
+- **E2E (`Playwright`):** Arch `python-playwright` + Chromium installed (`ghostdmi_e2e_webrtc` passes in ~3.5 s). Headless Chromium requires `--disable-features=WebRtcHideLocalIpsWithMdns` for loopback `recvonly` WebRTC. In `benchmark_latency.py`, cold NVENC first-frame warmup drops happen in `t=0..1s` (0 drops steady state); co-located Chromium decode raises `h264_nvenc` `encode_ms_p95` (~9 ms vs 5.3 ms standalone HIL).
+- **Linux capture deps / sandbox:** `libpipewire-0.3` 1.6.12, `libspa-0.2` 0.2, `libsystemd` 262 (`sd-bus`), `libdrm` 2.4.134. Build SPA pods with `spa_pod_builder_push_choice` (no C99 compound literals under `-Wpedantic`). Allow `framerate` `min=0/1` (Wayland portals emit variable `0/1`). Audio needs sample-accurate `pts_us` + burst headroom (`kAudioQueueCapacity=12`, `kMaxPendingAudioFrames=16`) for 1024–2048 sample quanta; client sets `playoutDelayHint`/`jitterBufferTarget=0`. `FFmpegVideoEncoder` imports `AV_PIX_FMT_DRM_PRIME` -> `h264_vaapi` (`libavutil/hwcontext_drm.h` under `#ifdef __linux__`); `h264_nvenc`/`libx264` trigger SHM fallback. In sandboxes `$XDG_RUNTIME_DIR` (`/run/user/$UID`) is unmounted, so `ghostdmi_pipewire_audio_loopback` & `ghostdmi_linux_capture_hil` skip (exit `77`).
+- **Firewall (`ufw`):** Active on dev host; use `scripts/linux/ghostdmi-firewall.sh` (or `run-with-firewall.sh`) to open/close `GHOSTDMI-MANAGED` LAN-only rules for `8080`/`8443` TCP and `50000:50031` UDP. Never run `sudo` inside the C++ daemon.
+- **Windows capture seam:** Pure `ghostdmi_platform_windows_core` (`dxgi_cursor_compositor`, `dxgi_display_selector`, `dxgi_recovery_state`, `wasapi_resampler`) builds/tests on Linux & Windows; COM/DXGI/D3D11/WASAPI (`d3d11`, `dxgi`, `ole32`, `propsys`, `avrt`, `uuid`) are `WIN32`-gated. `FFmpegVideoEncoder` checks `IsD3D11VendorCompatibleWithBackend()` before `AV_HWDEVICE_TYPE_D3D11VA` (prevents `amdxx64.dll` AV on dual-GPU AMD-iGPU+NVIDIA-dGPU laptops), uses `ID3D11Multithread` locking, and reopens NV12 seamlessly on fallback. `DxgiVideoCapture` composites HW cursor (`COLOR`/`MASKED_COLOR`/`MONOCHROME`) and caches desktop frames for mouse-only updates. MSVC builds need `NOMINMAX`, parenthesized `(std::numeric_limits<int>::max)()`, and `<initguid.h>` before `<mmdeviceapi.h>`.
 
 ## Progress Log
 - `[2026-12-25]` — Bootstrapped repo, docs (`HLD`, phased plan, test arch + `tex_to_pdf.py`), `AGENTS.md`, and **Phase 0** (`a2ca022`, webOS validated).
@@ -83,7 +83,7 @@
 - `[2026-12-25]` `87e2aa1` — **Phase 4** merged (PR #5): `src/platform/linux/` Portal + PipeWire DMA-BUF/Audio.
 - `[2026-12-26]` `04111f8` — **Phase 5** merged (PR #6): `/metrics`, `LatencyHistogram`, `BitrateController`, `benchmark_latency.py`.
 - `[2026-12-28]` `6beb230` — **Phase 6** merged (PR #7, `3fb7854` README polish): Windows DXGI/WASAPI, dual-GPU guard, cursor compositor, port fallback, multi-subnet firewall.
-- `[2026-12-31]` — **Phase 7** (`phase-7-packaging-ci-release`): `COMPONENT llgss` install, `packaging/{linux,windows}/` (`linuxdeploy` in `release.yml`), `.github/workflows/{ci,release}.yml`, `llgss_firewall_scripts`, `LICENSE` (MIT), loopback Host Control UI (`llgss --ui`, `pkexec` firewall card, pairing token display + toggles, `EnumerateDxgiDisplays()`), pairing-token auth + CSWSH `Origin` check + takeover guard, split `signaling_{socket,http,server}`, drop->IDR recovery, truthful `zero_copy_active`, `HLD.tex` measured-vs-target update.
+- `[2026-12-31]` — **Phase 7** (`phase-7-packaging-ci-release`): `COMPONENT ghostdmi` install, `packaging/{linux,windows}/` (`linuxdeploy` in `release.yml`), `.github/workflows/{ci,release}.yml`, `ghostdmi_firewall_scripts`, `LICENSE` (MIT), loopback Host Control UI (`ghostdmi --ui`, `pkexec` firewall card, pairing token display + toggles, `EnumerateDxgiDisplays()`), pairing-token auth + CSWSH `Origin` check + takeover guard, split `signaling_{socket,http,server}`, drop->IDR recovery, truthful `zero_copy_active`, `HLD.tex` measured-vs-target update.
 
 ## LG webOS Phase 0 Findings
 - **TLS / Signaling:** Self-signed HTTPS/WSS (`:8443`) works after accepting the TV browser cert prompt. *(Confirm whether plain HTTP/WS `:8080` also works when locking Phase 3 signaling defaults.)*

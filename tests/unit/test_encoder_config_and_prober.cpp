@@ -10,17 +10,17 @@
 
 namespace {
 
-using llgss::codec::BuildEncoderParams;
-using llgss::codec::BuiltEncoderParams;
-using llgss::codec::EncoderPlatform;
-using llgss::codec::H264Profile;
-using llgss::codec::HardwareProber;
-using llgss::codec::ProbeCallbacks;
-using llgss::codec::ProbeOrderForPlatform;
-using llgss::codec::ProbeResult;
-using llgss::codec::ProfileLevelIdFor;
-using llgss::codec::VideoEncoderBackend;
-using llgss::codec::VideoEncoderConfig;
+using ghostdmi::codec::BuildEncoderParams;
+using ghostdmi::codec::BuiltEncoderParams;
+using ghostdmi::codec::EncoderPlatform;
+using ghostdmi::codec::H264Profile;
+using ghostdmi::codec::HardwareProber;
+using ghostdmi::codec::ProbeCallbacks;
+using ghostdmi::codec::ProbeOrderForPlatform;
+using ghostdmi::codec::ProbeResult;
+using ghostdmi::codec::ProfileLevelIdFor;
+using ghostdmi::codec::VideoEncoderBackend;
+using ghostdmi::codec::VideoEncoderConfig;
 
 TEST(EncoderConfigTest, ValidatesDimensionsFpsAndBitrate) {
     VideoEncoderConfig cfg{};
@@ -226,7 +226,7 @@ TEST(HardwareProberTest, RejectsInvalidConfig) {
 }
 
 TEST(EncoderConfigTest, ValidatesD3D11VendorCompatibilityForDualGpuSafety) {
-    using namespace llgss::codec;
+    using namespace ghostdmi::codec;
     EXPECT_TRUE(IsD3D11VendorCompatibleWithBackend(kPciVendorIdNvidia, VideoEncoderBackend::kNvenc));
     EXPECT_FALSE(IsD3D11VendorCompatibleWithBackend(kPciVendorIdAmd, VideoEncoderBackend::kNvenc));
     EXPECT_FALSE(IsD3D11VendorCompatibleWithBackend(kPciVendorIdIntel, VideoEncoderBackend::kNvenc));

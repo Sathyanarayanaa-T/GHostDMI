@@ -10,7 +10,7 @@
 #include "core/pipeline_coordinator.hpp"
 #include "core/telemetry.hpp"
 
-namespace llgss::core {
+namespace ghostdmi::core {
 namespace {
 
 TEST(TelemetryTest, SerializesAllRequiredHldKeysAndEscapesStrings) {
@@ -228,4 +228,4 @@ TEST(PipelineRecoveryTest, ReinitializesEncoderWithBackoffAndRequestsIdrWithoutS
 }
 
 } // namespace
-} // namespace llgss::core
+} // namespace ghostdmi::core

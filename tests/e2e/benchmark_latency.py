@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Automated latency benchmark and 30-minute soak validator for LLGSS `/metrics`.
+"""Automated latency benchmark and 30-minute soak validator for GHostDMI `/metrics`.
 
 Supports two modes:
-  1. Managed daemon: --binary <path/to/llgss> --web-dir <path/to/web>
-     Spawns `llgss --synthetic`, connects Playwright headless Chromium if installed
+  1. Managed daemon: --binary <path/to/ghostdmi> --web-dir <path/to/web>
+     Spawns `ghostdmi --synthetic`, connects Playwright headless Chromium if installed
      (unless --no-browser is set), polls `/metrics` and `/proc/<pid>/status` (VmRSS).
   2. Live attach: --url http://<host>:<port> [--pid <daemon_pid>]
      Polls an already-running daemon's `/metrics` endpoint (e.g. during an LG webOS session).
@@ -100,9 +100,9 @@ def read_rss_kib(pid: int) -> Optional[int]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="LLGSS /metrics latency benchmark and soak test")
+    parser = argparse.ArgumentParser(description="GHostDMI /metrics latency benchmark and soak test")
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--binary", help="Path to llgss daemon binary (launches --synthetic)")
+    group.add_argument("--binary", help="Path to ghostdmi daemon binary (launches --synthetic)")
     group.add_argument("--url", help="Attach to existing daemon HTTP base URL (e.g. http://127.0.0.1:8080)")
 
     parser.add_argument("--web-dir", default="web", help="Path to static web/ dir (default: web)")

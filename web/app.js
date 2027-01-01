@@ -332,7 +332,7 @@
 
     // Reserved v2 input DataChannel hook (no input injection yet).
     pc.ondatachannel = function (event) {
-      if (event.channel && event.channel.label === "llgss-input") {
+      if (event.channel && event.channel.label === "ghostdmi-input") {
         event.channel.onopen = function () {};
         event.channel.onmessage = function () {};
       }

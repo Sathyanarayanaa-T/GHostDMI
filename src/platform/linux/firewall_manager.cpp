@@ -10,7 +10,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 namespace {
 
 bool IsVirtualIface(std::string_view name) noexcept {
@@ -264,7 +264,7 @@ std::vector<LocalSubnetInfo> ParseIpRouteSubnets(std::string_view route_output) 
 
 std::filesystem::path ResolveFirewallScriptPath(const char* argv0) {
     std::error_code ec;
-    const std::filesystem::path cwd_script = std::filesystem::path("scripts/linux/llgss-firewall.sh");
+    const std::filesystem::path cwd_script = std::filesystem::path("scripts/linux/ghostdmi-firewall.sh");
     if (std::filesystem::is_regular_file(cwd_script, ec) && !ec) {
         return std::filesystem::weakly_canonical(cwd_script, ec);
     }
@@ -273,8 +273,8 @@ std::filesystem::path ResolveFirewallScriptPath(const char* argv0) {
         if (!ec && exe.has_parent_path()) {
             const auto exe_dir = exe.parent_path();
             const std::filesystem::path candidates[] = {
-                exe_dir / ".." / "share" / "llgss" / "llgss-firewall.sh",
-                exe_dir / ".." / ".." / "scripts" / "linux" / "llgss-firewall.sh",
+                exe_dir / ".." / "share" / "ghostdmi" / "ghostdmi-firewall.sh",
+                exe_dir / ".." / ".." / "scripts" / "linux" / "ghostdmi-firewall.sh",
             };
             for (const auto& c : candidates) {
                 ec.clear();
@@ -318,7 +318,7 @@ std::string BuildManualFirewallCommand(const std::filesystem::path& script_path,
                                        uint16_t udp_begin,
                                        uint16_t udp_end,
                                        bool allow_non_rfc1918) {
-    const std::string sp = script_path.empty() ? "scripts/linux/llgss-firewall.sh" : script_path.string();
+    const std::string sp = script_path.empty() ? "scripts/linux/ghostdmi-firewall.sh" : script_path.string();
     std::ostringstream oss;
     oss << "sudo " << sp << ' ' << action;
     if (action == "up") {
@@ -347,7 +347,7 @@ FirewallExecResult RunFirewallHelper(const std::filesystem::path& script_path,
                                      bool allow_non_rfc1918) {
     std::error_code ec;
     if (script_path.empty() || !std::filesystem::is_regular_file(script_path, ec) || ec) {
-        return {false, false, -1, "Firewall helper script (llgss-firewall.sh) was not found."};
+        return {false, false, -1, "Firewall helper script (ghostdmi-firewall.sh) was not found."};
     }
     if (action != "up" && action != "down") {
         return {false, false, -1, "Invalid firewall action."};
@@ -390,7 +390,7 @@ FirewallExecResult RunFirewallHelper(const std::filesystem::path& script_path,
         return {true, false, 0,
                 action == "up"
                     ? (output.empty() ? "LAN firewall ports opened." : output)
-                    : "LLGSS-MANAGED firewall rules removed."};
+                    : "GHOSTDMI-MANAGED firewall rules removed."};
     }
     // pkexec returns 126 when the user dismisses/cancels authentication.
     if (rc == 126) {
@@ -402,4 +402,4 @@ FirewallExecResult RunFirewallHelper(const std::filesystem::path& script_path,
                 : output};
 }
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

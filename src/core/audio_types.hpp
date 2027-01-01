@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace llgss::core {
+namespace ghostdmi::core {
 
 struct AudioFormat {
     uint32_t sample_rate = 48000;
@@ -41,4 +41,4 @@ public:
     virtual bool Encode(const AudioFrame& frame, EncodedAudioPacket& out_pkt) = 0;
 };
 
-} // namespace llgss::core
+} // namespace ghostdmi::core

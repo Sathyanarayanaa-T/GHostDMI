@@ -5,7 +5,7 @@
 #include <sstream>
 #include <unordered_map>
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 std::string ToLowerAscii(std::string_view text) {
@@ -217,4 +217,4 @@ std::optional<NegotiatedH264Codec> ExtractNegotiatedH264Codec(std::string_view s
     return std::nullopt;
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

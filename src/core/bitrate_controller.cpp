@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace llgss::core {
+namespace ghostdmi::core {
 
 BitrateController::BitrateController(BitrateControllerConfig config) noexcept
     : config_(config) {
@@ -131,4 +131,4 @@ std::optional<uint32_t> BitrateController::Update(double rtt_ms,
     return next;
 }
 
-} // namespace llgss::core
+} // namespace ghostdmi::core

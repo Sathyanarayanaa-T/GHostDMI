@@ -13,10 +13,10 @@
 #include "net/rtp_timestamp.hpp"
 #include "net/sdp_profile.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
-constexpr std::string_view kInputDataChannelLabel = "llgss-input";
+constexpr std::string_view kInputDataChannelLabel = "ghostdmi-input";
 constexpr double kPpmScale = 10'000.0; // 1.0% = 10,000 ppm
 constexpr uint64_t kRttPollIntervalUs = 250'000ULL;
 constexpr uint64_t kNtpUnixEpochOffsetSec = 2'208'988'800ULL;
@@ -271,13 +271,13 @@ bool WebRtcTransport::StartOffer() {
             const int pt = static_cast<int>(config_.video_payload_type) + static_cast<int>(i * 2);
             video_desc.addH264Codec(pt, BuildH264Fmtp(profiles[i]));
         }
-        video_desc.addSSRC(config_.video_ssrc, "llgss-video");
+        video_desc.addSSRC(config_.video_ssrc, "ghostdmi-video");
         video_desc.setBitrate(static_cast<int>(config_.video_bitrate_kbps));
         auto video_track = pc->addTrack(video_desc);
 
         auto video_rtp_cfg = std::make_shared<rtc::RtpPacketizationConfig>(
             config_.video_ssrc,
-            "llgss-video",
+            "ghostdmi-video",
             config_.video_payload_type,
             rtc::H264RtpPacketizer::ClockRate);
         auto h264_packetizer = std::make_shared<rtc::H264RtpPacketizer>(
@@ -354,12 +354,12 @@ bool WebRtcTransport::StartOffer() {
         // Audio track: Opus 48 kHz stereo.
         rtc::Description::Audio audio_desc("audio", rtc::Description::Direction::SendOnly);
         audio_desc.addOpusCodec(static_cast<int>(config_.audio_payload_type));
-        audio_desc.addSSRC(config_.audio_ssrc, "llgss-audio");
+        audio_desc.addSSRC(config_.audio_ssrc, "ghostdmi-audio");
         auto audio_track = pc->addTrack(audio_desc);
 
         auto audio_rtp_cfg = std::make_shared<rtc::RtpPacketizationConfig>(
             config_.audio_ssrc,
-            "llgss-audio",
+            "ghostdmi-audio",
             config_.audio_payload_type,
             rtc::OpusRtpPacketizer::DefaultClockRate);
         auto opus_packetizer = std::make_shared<rtc::OpusRtpPacketizer>(audio_rtp_cfg);
@@ -698,4 +698,4 @@ WebRtcTransportStats WebRtcTransport::Stats() const noexcept {
     };
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

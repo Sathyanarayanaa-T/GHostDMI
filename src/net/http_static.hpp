@@ -7,7 +7,7 @@
 #include <string_view>
 #include <unordered_map>
 
-namespace llgss::net {
+namespace ghostdmi::net {
 
 struct HttpRequestHead {
     std::string method;
@@ -40,4 +40,4 @@ struct HttpRequestHead {
                                              std::string_view content_type,
                                              std::string_view body);
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

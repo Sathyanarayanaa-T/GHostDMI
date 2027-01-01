@@ -10,7 +10,7 @@
 
 #include "platform/windows/wasapi_resampler.hpp"
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
@@ -253,4 +253,4 @@ TEST(WasapiResamplerTest, SilentFlagAllowsNullPointerAndEmitsZeros) {
 }
 
 } // namespace
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

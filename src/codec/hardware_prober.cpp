@@ -5,7 +5,7 @@
 
 #include "codec/ffmpeg_raii.hpp"
 
-namespace llgss::codec {
+namespace ghostdmi::codec {
 namespace {
 
 struct NvencFallbackTier {
@@ -130,4 +130,4 @@ ProbeResult HardwareProber::Probe(const VideoEncoderConfig& config) const {
     return result;
 }
 
-} // namespace llgss::codec
+} // namespace ghostdmi::codec

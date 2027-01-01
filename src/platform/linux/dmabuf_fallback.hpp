@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 
 enum class CaptureMemoryMode : uint8_t {
     kDmaBuf = 0,
@@ -75,4 +75,4 @@ private:
     std::vector<uint64_t> rejected_modifiers_;
 };
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

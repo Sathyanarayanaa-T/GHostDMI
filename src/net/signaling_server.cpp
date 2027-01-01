@@ -15,7 +15,7 @@
 #include "net/signaling_socket.hpp"
 #include "net/webrtc_transport.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 std::string ToLowerAscii(std::string_view s) {
@@ -376,7 +376,7 @@ void SignalingServer::AcceptLoop(std::uintptr_t listen_sock_val, bool is_tls) {
         const std::string peer_ip = (ip_ptr != nullptr) ? std::string(ip_ptr) : std::string();
         if (!core::IsAllowedPeerIpv4(peer_ip, config_.network.lan_only)) {
             rejected_non_lan_peers_.fetch_add(1, std::memory_order_relaxed);
-            std::cerr << "[llgss] rejected non-LAN peer " << peer_ip
+            std::cerr << "[ghostdmi] rejected non-LAN peer " << peer_ip
                       << " (pass --allow-non-lan if this is your local Wi-Fi/hotspot)\n";
             CloseSignalingSocket(client_sock);
             continue;
@@ -477,7 +477,7 @@ void SignalingServer::HandleClient(std::shared_ptr<SignalingClientConn> conn) {
         const auto host = head->GetHeader("host").value_or(std::string_view{});
         if (!IsAllowedWebSocketOrigin(origin, host)) {
             rejected_origin_requests_.fetch_add(1, std::memory_order_relaxed);
-            std::cerr << "[llgss] rejected WebSocket upgrade with mismatched Origin '"
+            std::cerr << "[ghostdmi] rejected WebSocket upgrade with mismatched Origin '"
                       << origin << "' (Host: '" << host << "') from " << conn->peer_ip() << '\n';
             const std::string resp = FormatHttpResponse(
                 403, "Forbidden", "text/plain", "Cross-origin WebSocket rejected");
@@ -488,7 +488,7 @@ void SignalingServer::HandleClient(std::shared_ptr<SignalingClientConn> conn) {
         // 2. Require pairing token on /ws when authentication is enabled.
         if (config_.require_auth && !IsAuthorizedTokenRequest(*head, auth_token_)) {
             rejected_unauthorized_peers_.fetch_add(1, std::memory_order_relaxed);
-            std::cerr << "[llgss] rejected unauthorized WebSocket peer " << conn->peer_ip() << '\n';
+            std::cerr << "[ghostdmi] rejected unauthorized WebSocket peer " << conn->peer_ip() << '\n';
             const std::string resp = FormatHttpResponse(
                 401, "Unauthorized", "text/plain", "Valid pairing token required");
             (void)conn->WriteAll(resp.data(), resp.size());
@@ -498,7 +498,7 @@ void SignalingServer::HandleClient(std::shared_ptr<SignalingClientConn> conn) {
         // 3. Reject session takeover if a viewer is already connected (unless opted in).
         if (has_active_session() && !config_.allow_takeover) {
             rejected_takeover_attempts_.fetch_add(1, std::memory_order_relaxed);
-            std::cerr << "[llgss] rejected concurrent viewer " << conn->peer_ip()
+            std::cerr << "[ghostdmi] rejected concurrent viewer " << conn->peer_ip()
                       << " (another viewer is already connected)\n";
             const std::string resp = FormatHttpResponse(
                 409, "Conflict", "text/plain", "Another viewer is already connected");
@@ -746,4 +746,4 @@ void SignalingServer::HandleWebSocket(std::shared_ptr<SignalingClientConn> conn)
     }
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

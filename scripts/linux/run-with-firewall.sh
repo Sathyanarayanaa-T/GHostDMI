@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Wrapper that opens LAN-scoped ufw rules before launching LLGSS and reliably
-# closes them on EXIT, INT, or TERM. The LLGSS daemon itself stays unprivileged.
+# Wrapper that opens LAN-scoped ufw rules before launching GHostDMI and reliably
+# closes them on EXIT, INT, or TERM. The GHostDMI daemon itself stays unprivileged.
 #
 # Usage:
-#   run-with-firewall.sh [firewall options...] -- /path/to/llgss [llgss args...]
+#   run-with-firewall.sh [firewall options...] -- /path/to/ghostdmi [ghostdmi args...]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-FW_SCRIPT="${SCRIPT_DIR}/llgss-firewall.sh"
+FW_SCRIPT="${SCRIPT_DIR}/ghostdmi-firewall.sh"
 
 FW_ARGS=()
 DOWN_ARGS=()
@@ -70,15 +70,15 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ $# -eq 0 ]]; then
-    if [[ -x "${SCRIPT_DIR}/../../build/linux-release/llgss" ]]; then
-        set -- "${SCRIPT_DIR}/../../build/linux-release/llgss"
+    if [[ -x "${SCRIPT_DIR}/../../build/linux-release/ghostdmi" ]]; then
+        set -- "${SCRIPT_DIR}/../../build/linux-release/ghostdmi"
     else
-        echo "run-with-firewall: missing daemon binary; pass '-- /path/to/llgss'" >&2
+        echo "run-with-firewall: missing daemon binary; pass '-- /path/to/ghostdmi'" >&2
         exit 1
     fi
 fi
 
-# Inspect daemon args so ufw opens the exact ports LLGSS binds to (no port mismatch).
+# Inspect daemon args so ufw opens the exact ports GHostDMI binds to (no port mismatch).
 DAEMON_ARGS=("$@")
 DAEMON_HTTP_PORT=""
 DAEMON_HTTPS_PORT=""
@@ -171,7 +171,7 @@ elif [[ -n "${DAEMON_RTC_BEGIN}" && -n "${DAEMON_RTC_END}" ]]; then
     FW_ARGS+=(--udp-range "${DAEMON_RTC_BEGIN}:${DAEMON_RTC_END}")
 fi
 
-# Pass chosen ports explicitly when daemon args didn't match so ufw and llgss stay in sync.
+# Pass chosen ports explicitly when daemon args didn't match so ufw and ghostdmi stay in sync.
 FINAL_ARGS=("${DAEMON_ARGS[0]}")
 SKIP_NEXT=0
 for (( i=1; i<${#DAEMON_ARGS[@]}; ++i )); do

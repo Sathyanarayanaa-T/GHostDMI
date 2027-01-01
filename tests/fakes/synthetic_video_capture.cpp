@@ -5,7 +5,7 @@
 #include <chrono>
 #include <cstring>
 
-namespace llgss::fakes {
+namespace ghostdmi::fakes {
 namespace {
 
 struct YuvColor {
@@ -323,4 +323,4 @@ void SyntheticVideoCapture::BuildColorBarsTemplate() {
     }
 }
 
-} // namespace llgss::fakes
+} // namespace ghostdmi::fakes

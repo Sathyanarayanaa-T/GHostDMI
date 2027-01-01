@@ -9,7 +9,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace llgss::core {
+namespace ghostdmi::core {
 
 /// Lock-free Single-Producer Single-Consumer (SPSC) ring buffer with
 /// drop-oldest / overwrite-on-full semantics.
@@ -233,4 +233,4 @@ private:
 #endif
 };
 
-} // namespace llgss::core
+} // namespace ghostdmi::core

@@ -6,7 +6,7 @@
 
 #include "core/audio_types.hpp"
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 
 enum class WasapiSampleFormat : uint8_t {
     kFloat32 = 0,
@@ -88,4 +88,4 @@ private:
     std::vector<int16_t> pending_pcm_;
 };
 
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

@@ -11,7 +11,7 @@
 
 #include "net/signaling_protocol.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 std::string ToLowerAscii(std::string_view s) {
@@ -154,7 +154,7 @@ bool IsAuthorizedTokenRequest(const HttpRequestHead& head,
             return true;
         }
     }
-    if (const auto hdr = head.GetHeader("x-llgss-token")) {
+    if (const auto hdr = head.GetHeader("x-ghostdmi-token")) {
         if (ConstantTimeTokenEquals(*hdr, expected_token)) {
             return true;
         }
@@ -217,4 +217,4 @@ void HandleSignalingHttpRequest(SignalingClientConn& conn,
     (void)conn.WriteAll(resp.data(), resp.size());
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

@@ -3,11 +3,11 @@
 ## Security Model
 
 - **Unprivileged daemon:** Never invokes `sudo`. Firewall changes use `pkexec` (Linux `ufw`) or UAC (Windows `netsh`) only when requested.
-- **LAN-only by default:** `--lan-only` restricts signaling peers, ICE candidates, and firewall rules to RFC1918 private subnets + loopback. Non-RFC1918 local subnets (`/16`–`/32`) require explicit opt-in (`--allow-non-lan`), and wildcards (`0.0.0.0/0`, `/8`) are rejected by `llgss-firewall.sh`.
+- **LAN-only by default:** `--lan-only` restricts signaling peers, ICE candidates, and firewall rules to RFC1918 private subnets + loopback. Non-RFC1918 local subnets (`/16`–`/32`) require explicit opt-in (`--allow-non-lan`), and wildcards (`0.0.0.0/0`, `/8`) are rejected by `ghostdmi-firewall.sh`.
 - **Viewer authentication:** Generates a random per-run pairing token required on `/ws` and non-loopback `/metrics` (override with `--auth-token` or opt out with `--no-auth`).
 - **Browser defenses:** WebSocket `Origin == Host` validation blocks cross-site WebSocket hijacking (CSWSH); active-session takeover returns `409` unless `--allow-takeover` is enabled.
-- **Loopback Control UI:** Binds strictly to `127.0.0.1` with a strict CSP (`style-src 'self'`) and per-session CSRF token (`X-LLGSS-Token`).
-- **Zero proprietary linkage:** [`cmake/CheckNoProprietaryLinkage.cmake`](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/cmake/CheckNoProprietaryLinkage.cmake) runs `readelf -d` in tests, CI, and packaging to guarantee `libcuda`, `libnvidia-encode`, and `libnvcuvid` are never hard-linked. Windows packaging similarly refuses `nvcuda.dll`, `nvEncodeAPI*.dll`, and `nvcuvid.dll`.
+- **Loopback Control UI:** Binds strictly to `127.0.0.1` with a strict CSP (`style-src 'self'`) and per-session CSRF token (`X-GHostDMI-Token`).
+- **Zero proprietary linkage:** [`cmake/CheckNoProprietaryLinkage.cmake`](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/cmake/CheckNoProprietaryLinkage.cmake) runs `readelf -d` in tests, CI, and packaging to guarantee `libcuda`, `libnvidia-encode`, and `libnvcuvid` are never hard-linked. Windows packaging similarly refuses `nvcuda.dll`, `nvEncodeAPI*.dll`, and `nvcuvid.dll`.
 
 ## Pipeline Layers
 
@@ -35,7 +35,7 @@
 ## Repository Layout
 
 ```text
-LLGSS/
+GHostDMI/
 ├── CMakeLists.txt
 ├── CMakePresets.json              # linux-{debug,asan,tsan,release}, windows-msvc-*
 ├── cmake/                         # Linkage audit script & narrow TSan suppressions
@@ -64,12 +64,12 @@ LLGSS/
 - **Linux:** End-to-end streaming, Host Control UI, `ufw` `pkexec` integration, and cross-distro CI AppImage Playwright E2E verified.
 - **Windows:** CI MSVC Debug tests + Release portable ZIP build pass. Runtime tested on Windows 10/11 (with PR #9 fixing host H.264 profile override, `Stop()` race, `EAGAIN` fallback spam, virtual/VPN adapter filtering, zero-arg `--ui`, and UAC firewall prompts).
 - **Still pending broader validation:** clean Ubuntu/Fedora desktop AppImage GUI smoke, online Flatpak build, and live Windows `v0.1.0` HIL / LG webOS TV re-verification.
-- **Deferred to v2 (hooks kept):** virtual extended display (`DisplayTarget`) and remote input injection (`llgss-input` WebRTC DataChannel).
+- **Deferred to v2 (hooks kept):** virtual extended display (`DisplayTarget`) and remote input injection (`ghostdmi-input` WebRTC DataChannel).
 
 ## Design Documents
 
 The original engineering design documents live in `documentations/` as LaTeX sources and compiled PDFs:
 
-- High-Level Design: [HLD.pdf](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/HLD.pdf) ([source](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/HLD.tex))
-- Phased Execution Plan: [llgss_phased_execution_plan.pdf](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/llgss_phased_execution_plan.pdf) ([source](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/llgss_phased_execution_plan.tex))
-- Testing & Verification Architecture: [llgss_testing_verification_architecture.pdf](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/llgss_testing_verification_architecture.pdf) ([source](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/llgss_testing_verification_architecture.tex))
+- High-Level Design: [HLD.pdf](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/documentations/HLD.pdf) ([source](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/documentations/HLD.tex))
+- Phased Execution Plan: [ghostdmi_phased_execution_plan.pdf](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/documentations/ghostdmi_phased_execution_plan.pdf) ([source](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/documentations/ghostdmi_phased_execution_plan.tex))
+- Testing & Verification Architecture: [ghostdmi_testing_verification_architecture.pdf](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/documentations/ghostdmi_testing_verification_architecture.pdf) ([source](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/documentations/ghostdmi_testing_verification_architecture.tex))

@@ -5,7 +5,7 @@
 
 #include "net/rtp_timestamp.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 TEST(RtpTimestampTest, VideoAndAudioBasicRates) {
@@ -55,4 +55,4 @@ TEST(RtpTimestampTest, AudioStartOffsetRollover) {
 }
 
 } // namespace
-} // namespace llgss::net
+} // namespace ghostdmi::net

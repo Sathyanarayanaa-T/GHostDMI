@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 
 struct LocalSubnetInfo {
     std::string cidr;
@@ -28,7 +28,7 @@ struct FirewallExecResult {
 /// Parses `ip -4 route show proto kernel scope link` output into non-virtual local subnets.
 [[nodiscard]] std::vector<LocalSubnetInfo> ParseIpRouteSubnets(std::string_view route_output);
 
-/// Locates `llgss-firewall.sh` relative to the running executable or repo root.
+/// Locates `ghostdmi-firewall.sh` relative to the running executable or repo root.
 [[nodiscard]] std::filesystem::path ResolveFirewallScriptPath(const char* argv0);
 
 /// Detects active non-virtual IPv4 subnets by running `ip` (read-only, no shell).
@@ -49,7 +49,7 @@ struct FirewallExecResult {
                                                      uint16_t udp_end,
                                                      bool allow_non_rfc1918);
 
-/// Runs `llgss-firewall.sh up` or `down` via `pkexec` (never `sudo`, never a shell).
+/// Runs `ghostdmi-firewall.sh up` or `down` via `pkexec` (never `sudo`, never a shell).
 [[nodiscard]] FirewallExecResult RunFirewallHelper(const std::filesystem::path& script_path,
                                                    std::string_view action,
                                                    uint16_t http_port,
@@ -58,4 +58,4 @@ struct FirewallExecResult {
                                                    uint16_t udp_end,
                                                    bool allow_non_rfc1918);
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

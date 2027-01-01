@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-namespace llgss::core {
+namespace ghostdmi::core {
 
 struct DisplayTarget {
     std::string id; // Physical output name or future virtual monitor ID
@@ -142,4 +142,4 @@ public:
     [[nodiscard]] virtual bool IsRecoverableError() const noexcept { return false; }
 };
 
-} // namespace llgss::core
+} // namespace ghostdmi::core

@@ -8,7 +8,7 @@
 #include "core/audio_types.hpp"
 #include "core/clock.hpp"
 
-namespace llgss::fakes {
+namespace ghostdmi::fakes {
 
 /// Headless deterministic stereo PCM source emitting a phase-continuous 440 Hz
 /// sine wave at 48 kHz (480 samples / 10 ms per block by default).
@@ -49,4 +49,4 @@ private:
     std::atomic<uint64_t> acquired_count_{0};
 };
 
-} // namespace llgss::fakes
+} // namespace ghostdmi::fakes

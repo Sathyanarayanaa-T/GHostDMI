@@ -7,15 +7,15 @@
 
 namespace {
 
-using llgss::codec::AccessUnitSummary;
-using llgss::codec::H264NalType;
-using llgss::codec::H264SliceType;
-using llgss::codec::InspectAccessUnit;
-using llgss::codec::ParseAnnexBNalUnits;
-using llgss::codec::ParseSliceType;
-using llgss::codec::ParseSpsProfileLevel;
-using llgss::codec::RemoveEmulationPreventionBytes;
-using llgss::codec::SpsProfileLevel;
+using ghostdmi::codec::AccessUnitSummary;
+using ghostdmi::codec::H264NalType;
+using ghostdmi::codec::H264SliceType;
+using ghostdmi::codec::InspectAccessUnit;
+using ghostdmi::codec::ParseAnnexBNalUnits;
+using ghostdmi::codec::ParseSliceType;
+using ghostdmi::codec::ParseSpsProfileLevel;
+using ghostdmi::codec::RemoveEmulationPreventionBytes;
+using ghostdmi::codec::SpsProfileLevel;
 
 void AppendStartCode4(std::vector<uint8_t>& buf) {
     buf.insert(buf.end(), {0x00, 0x00, 0x00, 0x01});

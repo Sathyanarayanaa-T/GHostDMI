@@ -5,7 +5,7 @@
 
 #include "platform/windows/dxgi_display_selector.hpp"
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 namespace {
 
 DisplayDescriptor MakeDisplay(std::string id,
@@ -121,4 +121,4 @@ TEST(DxgiDisplaySelectorTest, FallsBackToFirstValidWhenNoneMarkedPrimary) {
 }
 
 } // namespace
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

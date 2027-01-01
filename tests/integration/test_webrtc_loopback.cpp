@@ -21,7 +21,7 @@
 #include "net/sdp_profile.hpp"
 #include "net/webrtc_transport.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -219,7 +219,7 @@ TEST(WebRtcLoopbackTest, StreamsVideoAudioRecoversFromPliAndReconnectsCleanly) {
             }
         };
         tx_cbs.on_input_data_channel = [&input_dc_valid](std::shared_ptr<rtc::DataChannel> dc) {
-            if (dc && dc->label() == "llgss-input") {
+            if (dc && dc->label() == "ghostdmi-input") {
                 const auto rel = dc->reliability();
                 if (rel.unordered && rel.maxRetransmits.has_value() && *rel.maxRetransmits == 0U) {
                     input_dc_valid.store(true, std::memory_order_release);
@@ -389,4 +389,4 @@ TEST(WebRtcLoopbackTest, StreamsVideoAudioRecoversFromPliAndReconnectsCleanly) {
 }
 
 } // namespace
-} // namespace llgss::net
+} // namespace ghostdmi::net

@@ -7,7 +7,7 @@
 
 #include <opus/opus.h>
 
-namespace llgss::codec {
+namespace ghostdmi::codec {
 namespace {
 
 constexpr std::size_t kMaxOpusPacketBytes = 4000;
@@ -155,4 +155,4 @@ bool OpusAudioEncoder::Encode(const core::AudioFrame& frame, core::EncodedAudioP
     return true;
 }
 
-} // namespace llgss::codec
+} // namespace ghostdmi::codec

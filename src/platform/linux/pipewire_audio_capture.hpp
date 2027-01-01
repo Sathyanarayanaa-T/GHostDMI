@@ -11,7 +11,7 @@
 
 #include "core/audio_types.hpp"
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 
 struct PipeWireAudioCaptureOptions {
     std::string target_node;   // Empty => default desktop monitor sink
@@ -26,11 +26,11 @@ struct PipeWireAudioStats {
     bool using_float32 = false;
 };
 
-/// PipeWire desktop audio capture adapter implementing `llgss::core::IAudioCapture`.
+/// PipeWire desktop audio capture adapter implementing `ghostdmi::core::IAudioCapture`.
 ///
 /// Captures 48 kHz stereo PCM (negotiating `F32` or `S16` and converting to interleaved
 /// `int16_t`), re-framing PipeWire quanta into exact `format.frame_samples` (default 480 / 10 ms)
-/// blocks stamped with `llgss::core::NowUs()`.
+/// blocks stamped with `ghostdmi::core::NowUs()`.
 class PipeWireAudioCapture final : public core::IAudioCapture {
 public:
     explicit PipeWireAudioCapture(PipeWireAudioCaptureOptions options = {});
@@ -71,4 +71,4 @@ private:
     std::atomic<uint64_t> frames_dropped_{0};
 };
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

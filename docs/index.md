@@ -1,74 +1,113 @@
-# LLGSS — Low-Latency Game Streaming Service
+---
+hide:
+  - navigation
+  - toc
+---
 
-LLGSS is a self-hosted **C++20** daemon that captures desktop video (**1080p @ 60 FPS**) and system audio (**48 kHz stereo**) on Linux or Windows and streams over LAN to an **LG webOS TV browser** (or any modern desktop browser) via **WebRTC**. **View only for now** — remote controller, keyboard, and mouse input injection are deferred to v2.
+<div class="ghd-hero" markdown="0">
+  <a class="ghd-pill" href="how-it-works/">
+    v0.1.0 &middot; Open Source &middot; LAN WebRTC &middot; View only in v1 &rarr;
+  </a>
+  <h1>Possess your TV.</h1>
+  <p class="ghd-hero-sub">
+    <strong>GHostDMI</strong> is a native C++20 daemon that captures 1080p60 video and 48 kHz stereo audio on Linux or Windows and streams over your LAN to an LG webOS TV browser via WebRTC. Observed glass-to-glass latency today is <strong>~100&ndash;150 ms</strong> (design goal: under 40 ms). View only for now &mdash; input injection is deferred to v2.
+  </p>
+  <div class="ghd-actions">
+    <a class="ghd-btn ghd-btn-primary" href="install/">Get Started</a>
+    <a class="ghd-btn ghd-btn-secondary" href="how-it-works/">How It Works</a>
+  </div>
+</div>
 
-Observed glass-to-glass latency today is **~100–150 ms** (with a design goal of **under 40 ms**). Native binaries only — no Docker, no GStreamer, no monolithic `libwebrtc`, and no hard-linked proprietary GPU libraries (`libcuda` / `libnvidia-encode` / `libnvcuvid`).
+<div class="ghd-bento" markdown="0">
+  <div class="ghd-card">
+    <h3>Host Control UI</h3>
+    <p>Launch with zero arguments to open the loopback-only control panel at <code>127.0.0.1:18080</code>.</p>
+    <div class="ghd-kv">
+      <div class="ghd-kv-row"><span>Video</span><code>1080p @ 60 FPS NV12</code></div>
+      <div class="ghd-kv-row"><span>Encoder</span><code>NVENC / VA-API / AMF / QSV / x264</code></div>
+      <div class="ghd-kv-row"><span>Audio</span><code>Opus 48 kHz stereo, 128 kbps</code></div>
+      <div class="ghd-kv-row"><span>Profile</span><code>64002a &rarr; 4d002a &rarr; 42e02a</code></div>
+    </div>
+  </div>
 
-## Downloads (`v0.1.0`)
+  <div class="ghd-card">
+    <h3>Latency Snapshot</h3>
+    <p>Standalone <code>h264_nvenc</code> HIL hits 3.08&ndash;3.57 ms; end-to-end sits around ~100&ndash;150 ms today.</p>
+    <div class="ghd-bars" aria-label="Latency comparison bars">
+      <div class="ghd-bar-col">
+        <div class="ghd-bar" style="height: 16%"></div>
+        <span class="ghd-bar-label">Cap</span>
+      </div>
+      <div class="ghd-bar-col">
+        <div class="ghd-bar" style="height: 8%"></div>
+        <span class="ghd-bar-label">Enc</span>
+      </div>
+      <div class="ghd-bar-col">
+        <div class="ghd-bar lo" style="height: 4%"></div>
+        <span class="ghd-bar-label">Pkt</span>
+      </div>
+      <div class="ghd-bar-col">
+        <div class="ghd-bar" style="height: 30%"></div>
+        <span class="ghd-bar-label">Goal</span>
+      </div>
+      <div class="ghd-bar-col">
+        <div class="ghd-bar hi" style="height: 92%"></div>
+        <span class="ghd-bar-label">Now</span>
+      </div>
+    </div>
+    <div class="ghd-chip-row">
+      <span class="ghd-chip">Goal: 23.5&ndash;40.5 ms</span>
+      <span class="ghd-chip">Observed: ~100&ndash;150 ms</span>
+    </div>
+  </div>
 
-Download the latest prebuilt binaries and checksums from [GitHub Releases](https://github.com/Sathyanarayanaa-T/LLGSS/releases/latest):
+  <div class="ghd-card">
+    <h3>Quick Launch</h3>
+    <p>Prebuilt <code>v0.1.0</code> binaries are on GitHub Releases. Linux AppImage requires <code>GLIBC_2.38+</code> (Ubuntu 24.04+; Ubuntu 22.04 unsupported).</p>
+    <div class="ghd-code-mini"># Linux (add --appimage-extract-and-run if no fuse2)
+chmod +x llgss-0.1.0-x86_64.AppImage
+./llgss-0.1.0-x86_64.AppImage
 
-| Platform | Artifact | Notes |
-| --- | --- | --- |
-| Linux (x86_64) | [`llgss-0.1.0-x86_64.AppImage`](https://github.com/Sathyanarayanaa-T/LLGSS/releases/download/v0.1.0/llgss-0.1.0-x86_64.AppImage) | Requires `GLIBC_2.38+` (Ubuntu 24.04+ / Arch / Fedora; Ubuntu 22.04 not supported) |
-| Windows (x64) | [`llgss-0.1.0-windows-x64.zip`](https://github.com/Sathyanarayanaa-T/LLGSS/releases/download/v0.1.0/llgss-0.1.0-windows-x64.zip) | Requires VC++ 2015–2022 Redistributable (x64) |
-| Checksums | [`SHA256SUMS.txt`](https://github.com/Sathyanarayanaa-T/LLGSS/releases/download/v0.1.0/SHA256SUMS.txt) | SHA-256 verification for both archives |
+# Windows (install VC++ 2015-2022 x64 first)
+.\llgss.exe</div>
+  </div>
 
-## Quick Start
+  <div class="ghd-card">
+    <h3>Security Defaults</h3>
+    <p>Native binaries with no Docker, no GStreamer, no monolithic <code>libwebrtc</code>, and no hard-linked proprietary GPU libraries.</p>
+    <div class="ghd-chip-row">
+      <span class="ghd-chip">Unprivileged daemon</span>
+      <span class="ghd-chip">LAN-only default</span>
+      <span class="ghd-chip">Pairing token</span>
+      <span class="ghd-chip">CSWSH Origin check</span>
+      <span class="ghd-chip">CSRF + CSP UI</span>
+      <span class="ghd-chip">Zero CUDA hard-link</span>
+    </div>
+  </div>
 
-Launching `llgss` (or `llgss.exe`) with no arguments opens the loopback **Host Control UI** at `http://127.0.0.1:18080/` in your default browser.
+  <div class="ghd-card">
+    <h3>Connect Your TV</h3>
+    <p>Open the displayed <code>https://&lt;your-lan-ip&gt;:8443/?token=...</code> URL on LG webOS and enable <strong>Game Mode</strong>.</p>
+    <div class="ghd-kv">
+      <div class="ghd-kv-row"><span>Stats HUD</span><code>m</code></div>
+      <div class="ghd-kv-row"><span>Unlock Audio</span><code>Space / Enter</code></div>
+      <div class="ghd-kv-row"><span>Force Recovery</span><code>Keyframe (IDR)</code></div>
+      <div class="ghd-kv-row"><span>Input Injection</span><code>Deferred to v2</code></div>
+    </div>
+  </div>
 
-=== "Linux (AppImage)"
+  <div class="ghd-card">
+    <h3>Documentation</h3>
+    <div class="ghd-link-list">
+      <a href="how-it-works/"><span>How It Works</span><span>&rarr;</span></a>
+      <a href="install/"><span>Installation</span><span>&rarr;</span></a>
+      <a href="usage/"><span>Usage &amp; CLI</span><span>&rarr;</span></a>
+      <a href="troubleshooting/"><span>Troubleshooting</span><span>&rarr;</span></a>
+      <a href="architecture/"><span>Security &amp; Architecture</span><span>&rarr;</span></a>
+      <a href="testing/"><span>Testing &amp; Packaging</span><span>&rarr;</span></a>
+    </div>
+  </div>
+</div>
 
-    !!! warning "System Requirement"
-        The prebuilt AppImage requires **`GLIBC_2.38+`** (built on Ubuntu 24.04). **Ubuntu 22.04 (`GLIBC_2.35`) is not supported** — build from source or use Flatpak on older distributions.
-
-    1. Download and verify `llgss-0.1.0-x86_64.AppImage`:
-
-        ```bash
-        mkdir -p ~/Applications && cd ~/Applications
-        curl -fSLO https://github.com/Sathyanarayanaa-T/LLGSS/releases/download/v0.1.0/llgss-0.1.0-x86_64.AppImage
-        curl -fSLO https://github.com/Sathyanarayanaa-T/LLGSS/releases/download/v0.1.0/SHA256SUMS.txt
-        sha256sum -c --ignore-missing SHA256SUMS.txt
-        chmod +x llgss-0.1.0-x86_64.AppImage
-        ```
-
-    2. Launch the Host Control UI (add `--appimage-extract-and-run` if `fuse2` is not installed):
-
-        ```bash
-        ./llgss-0.1.0-x86_64.AppImage
-        ```
-
-    3. Click **Start Streaming**, approve the Wayland ScreenCast prompt, and open the displayed `https://<your-lan-ip>:8443/?token=...` URL on your TV or browser.
-
-=== "Windows (Portable ZIP)"
-
-    1. Install the [Microsoft Visual C++ 2015–2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) if not already installed, then extract `llgss-0.1.0-windows-x64.zip` (for example, to `C:\Apps\LLGSS`).
-    2. Double-click `llgss.exe` to open the Host Control UI at `http://127.0.0.1:18080/`.
-    3. Use the **Firewall & LAN Access** card if prompted (Private network profile required), click **Start Streaming**, and open the displayed `https://<your-lan-ip>:8443/?token=...` URL on your TV or browser.
-
-For full install options (Flatpak, desktop shortcuts, and building from source), see [Install](install.md).
-
-## Latency Budget Snapshot
-
-| Pipeline Stage | Target Budget | Measured (Linux, `h264_nvenc`) |
-| --- | --- | --- |
-| Frame Capture + Vsync Wait | 1.0 – 2.0 ms | Unisolated (~16.7 ms wall) |
-| Color Conversion (RGB → NV12) | 0.5 – 1.5 ms | CPU path (SHM) |
-| Hardware Video Encode (1080p60) | 3.0 – 6.0 ms | 3.08 / 3.47 / 3.57 ms (p50/p95/p99) |
-| RTP Packetization & LAN Transit | 1.0 – 3.0 ms | Sub-ms pkt; RTT varies |
-| LG webOS Jitter Buffer + HW Decode | 10.0 – 16.0 ms | TV-dependent |
-| TV Display Scanout (Game Mode) | 8.0 – 12.0 ms | Not isolated |
-| **Total Glass-to-Glass Latency** | **23.5 – 40.5 ms** | **~100 – 150 ms observed** |
-
-See [Security & Architecture](architecture.md#target-vs-measured-latency) for notes on the gap between standalone encode measurements and observed glass-to-glass latency.
-
-## Documentation Map
-
-- **[How It Works](how-it-works.md):** Single-frame pipeline diagram showing copies, drop queues, and latency stages.
-- **[Install](install.md):** Prebuilt releases, checksum verification, Flatpak, and building from source on Linux and Windows.
-- **[Usage & CLI](usage.md):** Host Control UI, TV/browser connection, viewer shortcuts, headless CLI, `/metrics`, and full flag reference.
-- **[Troubleshooting](troubleshooting.md):** `libfuse.so.2`, VC++ runtime DLLs, webOS H.264 profile negotiation, dual-GPU laptops, firewalls, and Wi-Fi latency.
-- **[Security & Architecture](architecture.md):** Security model, pipeline layers, latency breakdown, repository layout, and `v0.1.0` status.
-- **[Testing & Packaging](testing.md):** 5-tier CTest pyramid, Playwright E2E, soak benchmark, local packaging, and CI/release workflows.
-- **[Contributing](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/CONTRIBUTING.md):** Branching, architectural boundaries, linkage rules, and required gates.
+!!! info "About the `v0.1.0` rename"
+    The project was renamed from **LLGSS** to **GHostDMI**. Existing `v0.1.0` release files on GitHub still use the `llgss-0.1.0-*` filenames; future releases will publish `ghostdmi-<version>-*`.

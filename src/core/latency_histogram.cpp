@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace llgss::core {
+namespace ghostdmi::core {
 namespace {
 
 constexpr uint64_t kBand0EndUs = 2'000ULL;
@@ -159,4 +159,4 @@ void LatencyHistogram::Reset() noexcept {
     max_us_.store(0, std::memory_order_relaxed);
 }
 
-} // namespace llgss::core
+} // namespace ghostdmi::core

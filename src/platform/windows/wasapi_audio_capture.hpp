@@ -11,7 +11,7 @@
 
 #include "core/audio_types.hpp"
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 
 struct WasapiAudioCaptureOptions {
     std::string target_device; // Optional endpoint ID or friendly name (empty = default render)
@@ -27,7 +27,7 @@ struct WasapiAudioStats {
     std::string active_device_name;
 };
 
-/// Event-driven Windows WASAPI loopback audio capture adapter implementing `llgss::core::IAudioCapture`.
+/// Event-driven Windows WASAPI loopback audio capture adapter implementing `ghostdmi::core::IAudioCapture`.
 ///
 /// Captures desktop render audio (`AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_EVENTCALLBACK`)
 /// on a dedicated MTA COM thread, handles `AUDCLNT_BUFFERFLAGS_SILENT`, and feeds packets through
@@ -91,4 +91,4 @@ private:
     std::jthread capture_thread_;
 };
 
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

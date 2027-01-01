@@ -34,10 +34,10 @@ DWORD CountProcessHandles() {
 } // namespace
 
 int main() {
-    using namespace llgss::platform::win_cap;
+    using namespace ghostdmi::platform::win_cap;
 
     DxgiVideoCapture dxgi;
-    llgss::core::DisplayTarget target;
+    ghostdmi::core::DisplayTarget target;
     target.width = 1920;
     target.height = 1080;
     target.fps = 60;
@@ -49,15 +49,15 @@ int main() {
     }
 
     // 1. Live zero-copy DXGI capture + D3D11 hardware encode latency check (p95 <= 6.0 ms).
-    llgss::codec::FFmpegVideoEncoder encoder;
-    llgss::codec::VideoEncoderConfig enc_cfg;
+    ghostdmi::codec::FFmpegVideoEncoder encoder;
+    ghostdmi::codec::VideoEncoderConfig enc_cfg;
     const auto init_stats = dxgi.Stats();
     enc_cfg.width = init_stats.width > 0 ? init_stats.width : 1920;
     enc_cfg.height = init_stats.height > 0 ? init_stats.height : 1080;
     enc_cfg.fps = 60;
     enc_cfg.bitrate_kbps = 18000;
-    enc_cfg.profile = llgss::codec::H264Profile::kHigh;
-    enc_cfg.preferred_backend = llgss::codec::VideoEncoderBackend::kAuto;
+    enc_cfg.profile = ghostdmi::codec::H264Profile::kHigh;
+    enc_cfg.preferred_backend = ghostdmi::codec::VideoEncoderBackend::kAuto;
 
     if (!encoder.Initialize(enc_cfg)) {
         std::cout << "[SKIP] Video encoder unavailable: " << encoder.last_error() << '\n';
@@ -71,17 +71,17 @@ int main() {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(8);
 
     while (encode_ms.size() < 60 && std::chrono::steady_clock::now() < deadline) {
-        llgss::core::GpuFrame frame;
+        ghostdmi::core::GpuFrame frame;
         if (!dxgi.AcquireFrame(frame, 200)) {
             continue;
         }
-        if (frame.is_zero_copy && frame.format == llgss::core::PixelFormat::kD3D11) {
+        if (frame.is_zero_copy && frame.format == ghostdmi::core::PixelFormat::kD3D11) {
             ++zero_copy_count;
         }
-        llgss::core::EncodedPacket pkt;
-        const uint64_t t0 = llgss::core::NowUs();
+        ghostdmi::core::EncodedPacket pkt;
+        const uint64_t t0 = ghostdmi::core::NowUs();
         const bool ok = encoder.Encode(frame, pkt);
-        const double elapsed_ms = static_cast<double>(llgss::core::NowUs() - t0) / 1000.0;
+        const double elapsed_ms = static_cast<double>(ghostdmi::core::NowUs() - t0) / 1000.0;
         if (!ok) {
             if (encoder.last_d3d11_rejected()) {
                 std::cout << "[INFO] Encoder rejected D3D11 zero-copy (" << encoder.last_error()
@@ -117,7 +117,7 @@ int main() {
     std::cout << "[INFO] DXGI+D3D11 encode (" << encoder.active_codec_name() << "): samples="
               << steady.size() << " p50=" << p50 << "ms p95=" << p95
               << "ms zero_copy_frames=" << cap_stats.zero_copy_frames << '\n';
-    if (llgss::codec::IsHardwareBackend(encoder.active_backend()) && p95 > 6.0) {
+    if (ghostdmi::codec::IsHardwareBackend(encoder.active_backend()) && p95 > 6.0) {
         std::cerr << "[FAIL] D3D11 hardware encode p95 exceeded 6.0 ms SLA: " << p95 << " ms\n";
         return 1;
     }
@@ -131,7 +131,7 @@ int main() {
                       << loop_cap.last_error() << '\n';
             return 1;
         }
-        llgss::core::GpuFrame frame;
+        ghostdmi::core::GpuFrame frame;
         (void)loop_cap.AcquireFrame(frame, 200);
         frame.Reset();
         loop_cap.Stop();
@@ -146,7 +146,7 @@ int main() {
 
     // 3. WASAPI loopback 48 kHz stereo timing smoke.
     WasapiAudioCapture wasapi;
-    llgss::core::AudioFormat afmt{};
+    ghostdmi::core::AudioFormat afmt{};
     afmt.sample_rate = 48000;
     afmt.channels = 2;
     afmt.frame_samples = 480;
@@ -154,7 +154,7 @@ int main() {
         std::cout << "[SKIP] WASAPI loopback unavailable: " << wasapi.last_error() << '\n';
         return kCTestSkipCode;
     }
-    llgss::core::AudioFrame a1, a2;
+    ghostdmi::core::AudioFrame a1, a2;
     const bool got1 = wasapi.AcquireFrame(a1, 500);
     const bool got2 = wasapi.AcquireFrame(a2, 500);
     const auto astats = wasapi.Stats();

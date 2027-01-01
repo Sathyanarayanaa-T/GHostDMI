@@ -12,7 +12,7 @@
 #include "platform/windows/dxgi_display_selector.hpp"
 #include "platform/windows/dxgi_recovery_state.hpp"
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 
 /// Enumerates attached/available DXGI outputs for display selection UI.
 /// Returns an empty vector on non-Windows hosts or if DXGI initialization fails.
@@ -38,7 +38,7 @@ struct DxgiVideoStats {
     std::string active_display_id;
 };
 
-/// Windows DXGI Desktop Duplication capture adapter implementing `llgss::core::IVideoCapture`.
+/// Windows DXGI Desktop Duplication capture adapter implementing `ghostdmi::core::IVideoCapture`.
 ///
 /// Outputs zero-copy `PixelFormat::kD3D11` frames (`D3D11FrameInfo*` with noexcept COM Release
 /// deleter) or CPU NV12 staging fallback (`PixelFormat::kNv12`). Automatically recovers from
@@ -105,4 +105,4 @@ private:
     std::atomic<uint64_t> last_capture_work_us_{0};
 };
 
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

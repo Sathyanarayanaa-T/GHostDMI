@@ -1,8 +1,8 @@
-id: io.github.llgss.LLGSS
+id: io.github.ghostdmi.GHostDMI
 runtime: org.freedesktop.Platform
 runtime-version: '24.08'
 sdk: org.freedesktop.Sdk
-command: llgss
+command: ghostdmi
 
 # Least-privilege desktop streaming permissions:
 # - No root, no --filesystem=host, no --socket=system-bus.
@@ -25,7 +25,7 @@ add-extensions:
     no-autodownload: false
 
 modules:
-  - name: llgss
+  - name: ghostdmi
     buildsystem: cmake-ninja
     build-options:
       # FetchContent downloads libdatachannel during configure when not vendored.
@@ -34,12 +34,12 @@ modules:
         CMAKE_BUILD_TYPE: Release
     config-opts:
       - -DCMAKE_BUILD_TYPE=Release
-      - -DLLGSS_BUILD_TESTS=OFF
-      - -DLLGSS_BUILD_SPIKES=OFF
-      - -DLLGSS_ENABLE_SYNTHETIC_MODE=ON
+      - -DGHOSTDMI_BUILD_TESTS=OFF
+      - -DGHOSTDMI_BUILD_SPIKES=OFF
+      - -DGHOSTDMI_ENABLE_SYNTHETIC_MODE=ON
     sources:
       - type: dir
         path: ../..
     post-install:
-      - install -Dm644 packaging/linux/llgss.desktop /app/share/applications/io.github.llgss.LLGSS.desktop
-      - install -Dm644 packaging/linux/llgss.svg /app/share/icons/hicolor/scalable/apps/io.github.llgss.LLGSS.svg
+      - install -Dm644 packaging/linux/ghostdmi.desktop /app/share/applications/io.github.ghostdmi.GHostDMI.desktop
+      - install -Dm644 packaging/linux/ghostdmi.svg /app/share/icons/hicolor/scalable/apps/io.github.ghostdmi.GHostDMI.svg

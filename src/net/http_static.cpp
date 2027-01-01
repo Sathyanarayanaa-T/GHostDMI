@@ -7,7 +7,7 @@
 #include <openssl/evp.h>
 #include <openssl/sha.h>
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 std::string ToLowerAscii(std::string_view text) {
@@ -231,4 +231,4 @@ std::string FormatHttpResponse(int status_code,
     return resp;
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

@@ -48,7 +48,7 @@ int main() {
         return kCTestSkipCode;
     }
 
-    using namespace llgss::platform::linux_cap;
+    using namespace ghostdmi::platform::linux_cap;
 
     PortalSessionOptions portal_opts;
     portal_opts.target.width = 1920;
@@ -65,7 +65,7 @@ int main() {
     }
 
     const int baseline_fds = CountOpenFds();
-    llgss::core::DisplayTarget target;
+    ghostdmi::core::DisplayTarget target;
     target.width = stream_info.width > 0 ? stream_info.width : 1920;
     target.height = stream_info.height > 0 ? stream_info.height : 1080;
     target.fps = 60;
@@ -85,7 +85,7 @@ int main() {
         int frames = 0;
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
         while (frames < 5 && std::chrono::steady_clock::now() < deadline) {
-            llgss::core::GpuFrame frame;
+            ghostdmi::core::GpuFrame frame;
             if (capture.AcquireFrame(frame, 500)) {
                 ++frames;
             }
@@ -119,7 +119,7 @@ int main() {
         int frames = 0;
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
         while (frames < 5 && std::chrono::steady_clock::now() < deadline) {
-            llgss::core::GpuFrame frame;
+            ghostdmi::core::GpuFrame frame;
             if (capture.AcquireFrame(frame, 500)) {
                 ++frames;
             }
@@ -149,7 +149,7 @@ int main() {
             portal.Stop();
             return 1;
         }
-        llgss::core::GpuFrame frame;
+        ghostdmi::core::GpuFrame frame;
         (void)capture.AcquireFrame(frame, 1000);
         frame.Reset();
         capture.Stop();

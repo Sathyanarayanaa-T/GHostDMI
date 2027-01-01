@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 
 uint32_t CursorState::VisibleHeight() const noexcept {
     if (shape_type == kDxgiPointerShapeMonochrome) {
@@ -199,4 +199,4 @@ bool CompositeCursorOnBgra(const CursorState& cursor,
     return true;
 }
 
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

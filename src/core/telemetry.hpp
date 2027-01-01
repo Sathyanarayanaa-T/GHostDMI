@@ -8,7 +8,7 @@
 
 #include "core/latency_histogram.hpp"
 
-namespace llgss::core {
+namespace ghostdmi::core {
 
 /// Immutable snapshot of pipeline telemetry exported via `GET /metrics`.
 struct TelemetrySnapshot {
@@ -195,4 +195,4 @@ private:
     std::string capture_mode_;
 };
 
-} // namespace llgss::core
+} // namespace ghostdmi::core

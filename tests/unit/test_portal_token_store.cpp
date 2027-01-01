@@ -12,13 +12,13 @@
 
 namespace {
 
-using namespace llgss::platform::linux_cap;
+using namespace ghostdmi::platform::linux_cap;
 
 class TempDirGuard {
 public:
     TempDirGuard() {
         const auto base = std::filesystem::temp_directory_path();
-        path_ = base / ("llgss_token_test_" + std::to_string(::getpid()) + "_" +
+        path_ = base / ("ghostdmi_token_test_" + std::to_string(::getpid()) + "_" +
                         std::to_string(reinterpret_cast<uintptr_t>(this)));
         std::filesystem::remove_all(path_);
         std::filesystem::create_directories(path_);
@@ -103,8 +103,8 @@ TEST(PortalTokenStoreTest, ResolvesDefaultPathFromXdgStateHome) {
     std::string saved_xdg = old_xdg != nullptr ? old_xdg : "";
     const bool had_xdg = old_xdg != nullptr;
 
-    ::setenv("XDG_STATE_HOME", "/tmp/llgss-xdg-state", 1);
-    EXPECT_EQ(ResolveDefaultPortalTokenPath(), "/tmp/llgss-xdg-state/llgss/portal_token");
+    ::setenv("XDG_STATE_HOME", "/tmp/ghostdmi-xdg-state", 1);
+    EXPECT_EQ(ResolveDefaultPortalTokenPath(), "/tmp/ghostdmi-xdg-state/ghostdmi/portal_token");
 
     if (had_xdg) {
         ::setenv("XDG_STATE_HOME", saved_xdg.c_str(), 1);

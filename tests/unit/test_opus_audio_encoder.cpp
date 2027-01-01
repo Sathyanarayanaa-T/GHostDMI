@@ -9,9 +9,9 @@
 
 namespace {
 
-using llgss::codec::OpusAudioEncoder;
-using llgss::core::AudioFrame;
-using llgss::core::EncodedAudioPacket;
+using ghostdmi::codec::OpusAudioEncoder;
+using ghostdmi::core::AudioFrame;
+using ghostdmi::core::EncodedAudioPacket;
 
 AudioFrame MakeToneFrame(uint32_t sample_rate, uint16_t channels, uint32_t num_samples, uint64_t pts_us) {
     AudioFrame frame{};
