@@ -55,6 +55,13 @@ See [docs/testing.md](docs/testing.md) for Windows MSVC test commands, skip note
 python3 documentations/code/tex_to_pdf.py
 ```
 
+## Community & Security
+
+- Code of Conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- Security vulnerabilities (private reporting): [SECURITY.md](SECURITY.md)
+- Third-party binary notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+- Release history: [CHANGELOG.md](CHANGELOG.md)
+
 ## License
 
 By contributing to GHostDMI, you agree that your contributions will be licensed under the **MIT License** — see [LICENSE](LICENSE).

@@ -80,6 +80,6 @@ See [docs/architecture.md](docs/architecture.md) for the security model, reposit
 
 ## Contributing & License
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for branching rules, OS-header boundaries, linkage audits, and required CTest gates. Licensed under the **MIT License** — see [LICENSE](LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md), and [CHANGELOG.md](CHANGELOG.md). Licensed under the **MIT License** — see [LICENSE](LICENSE). Bundled binary dependency notices and GPL considerations are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Design documents: [HLD.pdf](documentations/HLD.pdf) ([source](documentations/HLD.tex)) · [Phased Execution Plan](documentations/ghostdmi_phased_execution_plan.pdf) ([source](documentations/ghostdmi_phased_execution_plan.tex)) · [Testing & Verification Architecture](documentations/ghostdmi_testing_verification_architecture.pdf) ([source](documentations/ghostdmi_testing_verification_architecture.tex))

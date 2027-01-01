@@ -1,0 +1,69 @@
+name: Bug Report
+description: Report a crash, black screen, audio problem, or broken behavior in GHostDMI.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do **not** report security vulnerabilities here — use [Private Vulnerability Reporting](https://github.com/Sathyanarayanaa-T/GHostDMI/security/advisories/new).
+        Redact any pairing tokens and real LAN IPs before submitting logs.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Host Platform
+      options:
+        - Linux (AppImage)
+        - Linux (Flatpak)
+        - Linux (source build)
+        - Windows 10/11 (Portable ZIP)
+        - Windows 10/11 (source build)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version / Commit
+      placeholder: "v0.1.0 or commit SHA"
+    validations:
+      required: true
+
+  - type: input
+    id: viewer
+    attributes:
+      label: Viewer / TV Model
+      placeholder: "e.g. LG webOS C2 browser, Chromium 131"
+
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU & Encoder Backend
+      placeholder: "e.g. RTX 3060 (h264_nvenc), AMD iGPU (h264_vaapi), libx264"
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Launch `ghostdmi` with ...
+        2. Open `https://<your-lan-ip>:8443/?token=...` on ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs (redacted)
+      description: Paste relevant console output (redact pairing tokens and real IPs).
+      render: text

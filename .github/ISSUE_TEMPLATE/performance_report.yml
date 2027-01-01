@@ -1,0 +1,58 @@
+name: Performance / Latency Report
+description: Report high glass-to-glass latency, frame drops, stutter, or high CPU/memory usage.
+title: "[Perf]: "
+labels: ["performance"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Host Platform
+      options:
+        - Linux (AppImage)
+        - Linux (Flatpak)
+        - Linux (source build)
+        - Windows 10/11 (Portable ZIP)
+        - Windows 10/11 (source build)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network Connection (Host -> TV/Viewer)
+      options:
+        - Wired Ethernet -> Wired Ethernet
+        - Wired Ethernet -> Wi-Fi
+        - Wi-Fi -> Wi-Fi
+        - Loopback (same machine)
+    validations:
+      required: true
+
+  - type: input
+    id: encoder
+    attributes:
+      label: Encoder & Capture Mode
+      placeholder: "e.g. h264_nvenc + SHM, h264_vaapi + DMA-BUF, D3D11"
+    validations:
+      required: true
+
+  - type: input
+    id: tv_info
+    attributes:
+      label: Viewer / TV Model & Game Mode
+      placeholder: "e.g. LG C3 webOS, Game Mode ON"
+
+  - type: input
+    id: observed
+    attributes:
+      label: Observed Latency & HUD Stats
+      placeholder: "e.g. ~140 ms glass-to-glass, jb 22ms, 58 fps"
+    validations:
+      required: true
+
+  - type: textarea
+    id: metrics
+    attributes:
+      label: Output of GET /metrics (redacted)
+      description: Run `curl -s http://127.0.0.1:8080/metrics` while streaming and paste here.
+      render: json

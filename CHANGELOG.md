@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to GHostDMI are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Changed
+- Renamed project, C++ namespaces, CMake targets, binary (`ghostdmi`), scripts, packaging metadata, docs, and design doc PDFs from **LLGSS** to **GHostDMI** (tagline: **Possess your TV.**). Repository and GitHub Pages URLs updated to `Sathyanarayanaa-T/GHostDMI` and `https://sathyanarayanaa-t.github.io/GHostDMI/`.
+- Migrated all GitHub Actions across `ci.yml`, `release.yml`, and `docs.yml` to latest stable Node 24 (or composite) releases pinned by full 40-char commit SHA; replaced third-party `ilammy/msvc-dev-cmd` with a built-in PowerShell `vswhere.exe` + `vcvars64.bat` step.
+- Hardened `release.yml` to run the full CI suite via `workflow_call` before building/publishing, reject invalid tags/missing versions on non-dry-run dispatches, and pin `linuxdeploy` (`1-alpha-20251107-1`) with SHA-256 verification.
+- Updated `docs.yml` to pin `mkdocs-material==9.8.3` and run `mkdocs build --strict` on pull requests.
+
+### Added
+- MkDocs Material GitHub Pages site (`mkdocs.yml`, `docs/`) with a monochrome dark-first theme, grouped left sidebar, hero + bento home page, and `docs/how-it-works.md` single-frame pipeline diagram (`docs/assets/frame-pipeline.svg`).
+- Community and compliance files: `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`, GitHub issue forms, PR template, and Dependabot config.
+
+## [0.1.0] - 2026-12-31
+
+*Published under the original name **LLGSS** (`llgss-0.1.0-x86_64.AppImage`, `llgss-0.1.0-windows-x64.zip`, `SHA256SUMS.txt`).*
+
+### Added
+- **Core pipeline & fakes (PR #1, #2):** C++20 core interfaces, SPSC drop-oldest ring buffers, synthetic 1080p60 NV12 / 440 Hz test captures, `NetworkConfig`, Linux `ufw` firewall helper scripts, and Phase 0 LG webOS WebRTC probe.
+- **Encoding engine (PR #3):** Runtime `HardwareProber` (`h264_nvenc` / `h264_vaapi` / `h264_amf` / `h264_qsv` / `libx264`), `FFmpegVideoEncoder`, `OpusAudioEncoder` (48 kHz stereo, 128 kbps), H.264 Annex-B SPS profile validation, and proprietary GPU linkage audit (`cmake/CheckNoProprietaryLinkage.cmake`).
+- **WebRTC transport & viewer (PR #4):** `libdatachannel` UDP/SRTP transport (`50000–50031`), embedded HTTP/WS (`:8080`) and self-signed HTTPS/WSS (`:8443`) signaling, vanilla HTML5/JS viewer with stats HUD (`m` key), audio unlock, and manual keyframe button.
+- **Linux capture adapter (PR #5):** XDG Desktop Portal session with atomic `restore_token` storage (`0600`), PipeWire video (`DMA-BUF` with `MemFd`/SHM fallback), and PipeWire desktop audio capture.
+- **Telemetry & recovery (PR #6):** `GET /metrics` JSON endpoint, `LatencyHistogram` (p50/p95/p99), `BitrateController`, fault-injection tests, and `tests/e2e/benchmark_latency.py` soak harness.
+- **Windows capture adapter (PR #7):** DXGI Desktop Duplication (`ID3D11Texture2D` with CPU NV12 fallback and dual-GPU vendor guard), hardware cursor compositing, WASAPI loopback audio resampling, and multi-subnet/port-fallback ergonomics.
+- **Packaging, CI/release & Host Control UI (PR #8):** Linux AppImage & Flatpak manifest, Windows portable ZIP + `Install-Shortcut.ps1`, GitHub Actions CI & release pipelines, MIT `LICENSE`, loopback Host Control UI (`--ui`), pairing-token auth, CSWSH `Origin == Host` check, active-session takeover guard, and `pkexec` Linux firewall card.
+
+### Fixed
+- **Windows stability & UX (PR #9):** Host H.264 profile override handling, `Stop()` race fix, `EAGAIN` fallback log spam, virtual/VPN adapter filtering (displaying up to 2 LAN/Wi-Fi IPs Ethernet-first), zero-arg `--ui` launch, and native Windows UAC firewall prompt.
+- **Test stability (PR #10):** Waited for keyframe emission in `EncodedPacketDropRequestsKeyframe`.
+
+[Unreleased]: https://github.com/Sathyanarayanaa-T/GHostDMI/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Sathyanarayanaa-T/GHostDMI/releases/tag/v0.1.0

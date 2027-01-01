@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://sathyanarayanaa-t.github.io/GHostDMI/
+    about: Install guides, troubleshooting, architecture, and how GHostDMI works.
+  - name: Security Vulnerability (Private)
+    url: https://github.com/Sathyanarayanaa-T/GHostDMI/security/advisories/new
+    about: Report security vulnerabilities privately instead of opening a public issue.
