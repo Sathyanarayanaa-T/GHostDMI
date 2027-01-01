@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | `AGENTS.md` | Session state, locked decisions, quality gates | Start of every session |
 | `README.md`, `CONTRIBUTING.md` | Concise repo overview, contributor rules, and links to docs | Editing public repo entry points |
-| `mkdocs.yml`, `docs/` | MkDocs Material user site (`index`, `install`, `usage`, `troubleshooting`, `architecture`, `testing`, `assets/llgss.svg`) | Editing GitHub Pages user guides |
+| `mkdocs.yml`, `docs/` | MkDocs Material user site (`index`, `how-it-works`, `install`, `usage`, `troubleshooting`, `architecture`, `testing`, `assets/`) | Editing GitHub Pages user guides |
 | `documentations/HLD.tex` | Source of truth: full v1 HLD (371 lines, 8 sections + refs) | Implementing components, interfaces, or changing architecture |
 | `documentations/llgss_phased_execution_plan.tex` | Phased build roadmap (Phases 0–7) & exit gates (`.pdf` compiled) | Before starting or finishing any phase |
 | `documentations/llgss_testing_verification_architecture.tex` | 5-tier test pyramid, fakes, sanitizers, SLA assertions (`.pdf` compiled) | Writing tests, fakes, or CI workflows |

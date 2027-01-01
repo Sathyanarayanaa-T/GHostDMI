@@ -1,8 +1,8 @@
 # LLGSS — Low-Latency Game Streaming Service
 
-LLGSS is a self-hosted **C++20** daemon that captures desktop video (**1080p @ 60 FPS**) and system audio (**48 kHz stereo**) on Linux or Windows and streams over LAN to an **LG webOS TV browser** (or any modern desktop browser) via **WebRTC** with a target glass-to-glass latency of **under 40 ms**.
+LLGSS is a self-hosted **C++20** daemon that captures desktop video (**1080p @ 60 FPS**) and system audio (**48 kHz stereo**) on Linux or Windows and streams over LAN to an **LG webOS TV browser** (or any modern desktop browser) via **WebRTC**. **View only for now** — remote controller, keyboard, and mouse input injection are deferred to v2.
 
-Native binaries only — no Docker, no GStreamer, no monolithic `libwebrtc`, and no hard-linked proprietary GPU libraries (`libcuda` / `libnvidia-encode` / `libnvcuvid`).
+Observed glass-to-glass latency today is **~100–150 ms** (with a design goal of **under 40 ms**). Native binaries only — no Docker, no GStreamer, no monolithic `libwebrtc`, and no hard-linked proprietary GPU libraries (`libcuda` / `libnvidia-encode` / `libnvcuvid`).
 
 ## Downloads (`v0.1.0`)
 
@@ -10,7 +10,7 @@ Download the latest prebuilt binaries and checksums from [GitHub Releases](https
 
 | Platform | Artifact | Notes |
 | --- | --- | --- |
-| Linux (x86_64) | [`llgss-0.1.0-x86_64.AppImage`](https://github.com/Sathyanarayanaa-T/LLGSS/releases/download/v0.1.0/llgss-0.1.0-x86_64.AppImage) | Built on Ubuntu 24.04 (`GLIBC_2.38+`); uses host GPU drivers |
+| Linux (x86_64) | [`llgss-0.1.0-x86_64.AppImage`](https://github.com/Sathyanarayanaa-T/LLGSS/releases/download/v0.1.0/llgss-0.1.0-x86_64.AppImage) | Requires `GLIBC_2.38+` (Ubuntu 24.04+ / Arch / Fedora; Ubuntu 22.04 not supported) |
 | Windows (x64) | [`llgss-0.1.0-windows-x64.zip`](https://github.com/Sathyanarayanaa-T/LLGSS/releases/download/v0.1.0/llgss-0.1.0-windows-x64.zip) | Requires VC++ 2015–2022 Redistributable (x64) |
 | Checksums | [`SHA256SUMS.txt`](https://github.com/Sathyanarayanaa-T/LLGSS/releases/download/v0.1.0/SHA256SUMS.txt) | SHA-256 verification for both archives |
 
@@ -19,6 +19,9 @@ Download the latest prebuilt binaries and checksums from [GitHub Releases](https
 Launching `llgss` (or `llgss.exe`) with no arguments opens the loopback **Host Control UI** at `http://127.0.0.1:18080/` in your default browser.
 
 === "Linux (AppImage)"
+
+    !!! warning "System Requirement"
+        The prebuilt AppImage requires **`GLIBC_2.38+`** (built on Ubuntu 24.04). **Ubuntu 22.04 (`GLIBC_2.35`) is not supported** — build from source or use Flatpak on older distributions.
 
     1. Download and verify `llgss-0.1.0-x86_64.AppImage`:
 
@@ -62,6 +65,7 @@ See [Security & Architecture](architecture.md#target-vs-measured-latency) for no
 
 ## Documentation Map
 
+- **[How It Works](how-it-works.md):** Single-frame pipeline diagram showing copies, drop queues, and latency stages.
 - **[Install](install.md):** Prebuilt releases, checksum verification, Flatpak, and building from source on Linux and Windows.
 - **[Usage & CLI](usage.md):** Host Control UI, TV/browser connection, viewer shortcuts, headless CLI, `/metrics`, and full flag reference.
 - **[Troubleshooting](troubleshooting.md):** `libfuse.so.2`, VC++ runtime DLLs, webOS H.264 profile negotiation, dual-GPU laptops, firewalls, and Wi-Fi latency.

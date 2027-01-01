@@ -7,12 +7,13 @@
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey.svg)](#quick-start)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)](CMakeLists.txt)
 
-A lean, self-hosted **C++20** game streaming daemon that captures desktop video (**1080p @ 60 FPS**) and system audio (**48 kHz stereo**) on Linux or Windows and streams over LAN to an **LG webOS TV browser** (or any modern desktop browser) via **WebRTC** with a target glass-to-glass latency of **under 40 ms**. Native binaries only — no Docker, no GStreamer, no monolithic `libwebrtc`, and no hard-linked proprietary GPU libraries (`libcuda` / `libnvidia-encode` / `libnvcuvid`).
+A lean, self-hosted **C++20** daemon that captures desktop video (**1080p @ 60 FPS**) and system audio (**48 kHz stereo**) on Linux or Windows and streams over LAN to an **LG webOS TV browser** (or any modern desktop browser) via **WebRTC**. **View only for now** — remote controller, keyboard, and mouse input injection are deferred to v2. Observed glass-to-glass latency today is **~100–150 ms** (design goal: **under 40 ms**). Native binaries only — no Docker, no GStreamer, no monolithic `libwebrtc`, and no hard-linked proprietary GPU libraries (`libcuda` / `libnvidia-encode` / `libnvcuvid`).
 
 ## Documentation
 
 Full guides and reference material are published on **[GitHub Pages](https://sathyanarayanaa-t.github.io/LLGSS/)**:
 
+- **[How It Works](docs/how-it-works.md)** — Single-frame pipeline diagram showing copies, drop queues, and latency stages
 - **[Install](docs/install.md)** — Prebuilt releases, checksums, Flatpak, and building from source (Linux & Windows)
 - **[Usage & CLI](docs/usage.md)** — Host Control UI, TV/browser setup, viewer controls, headless mode, `/metrics`, and flags
 - **[Troubleshooting](docs/troubleshooting.md)** — `libfuse.so.2`, VC++ runtime DLLs, webOS H.264 profiles, dual-GPU laptops, firewalls, Wi-Fi
@@ -24,6 +25,8 @@ Full guides and reference material are published on **[GitHub Pages](https://sat
 Download the latest release from **[GitHub Releases](https://github.com/Sathyanarayanaa-T/LLGSS/releases/latest)**. Launching `llgss` (or `llgss.exe`) with no arguments opens the loopback **Host Control UI** at `http://127.0.0.1:18080/`.
 
 ### Linux (AppImage)
+
+Requires **`GLIBC_2.38+`** (built on Ubuntu 24.04; **Ubuntu 22.04 is not supported** — use Flatpak or build from source on older distros).
 
 ```bash
 mkdir -p ~/Applications && cd ~/Applications

@@ -5,10 +5,17 @@ on:
     branches:
       - master
   pull_request:
+  workflow_call:
+    inputs:
+      upload_artifacts:
+        description: "Upload Windows portable ZIP CI artifact"
+        required: false
+        type: boolean
+        default: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
 
 permissions:
   contents: read
@@ -17,8 +24,11 @@ jobs:
   firewall-script-check:
     name: Linux Firewall Script Checks
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Check shell syntax and dry-run safety guards
         run: |
           bash -n scripts/linux/llgss-firewall.sh
@@ -27,11 +37,13 @@ jobs:
 
   linux-debug:
     name: Linux Debug (Unit + Integration + E2E + Linkage Audit)
-    # ubuntu-24.04 provides PipeWire 1.0+, FFmpeg 6.1, and OpenSSL 3.0.
-    # Release AppImage packaging targets ubuntu-22.04 LTS baseline when feasible for glibc 2.35 portability.
+    # ubuntu-24.04 provides PipeWire 1.0+, FFmpeg 6.1, OpenSSL 3.0, and glibc 2.38+.
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Linux build and runtime dependencies
         run: |
@@ -68,8 +80,11 @@ jobs:
   linux-asan:
     name: Linux ASan + UBSan
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Linux build dependencies
         run: |
@@ -91,8 +106,11 @@ jobs:
   linux-tsan:
     name: Linux TSan
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Linux build dependencies
         run: |
@@ -117,8 +135,11 @@ jobs:
   linux-release-stage:
     name: Linux Release Install & AppDir Stage Check
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Linux build dependencies
         run: |
@@ -156,14 +177,42 @@ jobs:
   windows-msvc:
     name: Windows MSVC (Debug Tests + Release Portable ZIP)
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Set up MSVC Developer Command Prompt
-        uses: ilammy/msvc-dev-cmd@v1
+      - name: Set up MSVC Developer Environment (x64)
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vsPath) { throw "Visual Studio C++ tools not found." }
+          $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvars64.bat"
+          if (-not (Test-Path $vcvars)) { throw "vcvars64.bat not found at $vcvars" }
+          $envLines = cmd.exe /d /s /c "`"$vcvars`" >nul && set"
+          if ($LASTEXITCODE -ne 0) { throw "vcvars64.bat failed with exit code $LASTEXITCODE" }
+          $existingPath = $env:PATH -split ';'
+          $newPathEntries = @()
+          foreach ($line in $envLines) {
+            if ($line -match '^([^=]+)=(.*)$') {
+              $name = $Matches[1]
+              $value = $Matches[2]
+              if ($name -eq 'PATH') {
+                $newPathEntries = ($value -split ';') | Where-Object { $_ -and ($existingPath -notcontains $_) }
+              } elseif ($name -match '^(INCLUDE|LIB|LIBPATH|VCINSTALLDIR|VCToolsInstallDir|VCToolsRedistDir|VCToolsVersion|VSINSTALLDIR|VisualStudioVersion|WindowsSdkDir|WindowsSdkVersion|WindowsSDKLibVersion|UniversalCRTSdkDir|UCRTVersion|ExtensionSdkDir|DevEnvDir|Framework.*|NETFXSDKDir|CommandPromptType|Platform)$') {
+                Add-Content -Path $env:GITHUB_ENV -Value "$name=$value"
+              }
+            }
+          }
+          if ($newPathEntries.Count -gt 0) {
+            [array]::Reverse($newPathEntries)
+            $newPathEntries | Add-Content -Path $env:GITHUB_PATH
+          }
 
       - name: Cache vcpkg installed packages
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: C:\vcpkg\installed
           key: vcpkg-win-x64-ffmpeg-x264-nvcodec-opus-openssl-pkgconf-v1
@@ -206,7 +255,8 @@ jobs:
             -OutDir .\dist
 
       - name: Upload Windows portable ZIP artifact
-        uses: actions/upload-artifact@v4
+        if: ${{ inputs.upload_artifacts != false }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: llgss-windows-x64-portable
           path: |

@@ -8,6 +8,9 @@ Download the latest release from [GitHub Releases](https://github.com/Sathyanara
 
 === "Linux (AppImage)"
 
+    !!! warning "System Requirement (`GLIBC_2.38+`)"
+        Release AppImages are built on Ubuntu 24.04 and require **`GLIBC_2.38+`**. **Ubuntu 22.04 (`GLIBC_2.35`) and older distributions cannot run the prebuilt AppImage** — use the [Flatpak](#linux-flatpak-alternative) or [build from source](#build-from-source) instead.
+
     1. Download `llgss-0.1.0-x86_64.AppImage` and `SHA256SUMS.txt` into `~/Applications`:
 
         ```bash
