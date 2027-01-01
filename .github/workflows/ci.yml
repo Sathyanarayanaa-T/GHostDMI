@@ -171,6 +171,9 @@ jobs:
             --appdir build/AppDir \
             --skip-build \
             --stage-only
+          test -f build/AppDir/usr/share/doc/ghostdmi/THIRD_PARTY_NOTICES.md
+          test -f build/AppDir/usr/share/doc/ghostdmi/SOURCE_OFFER.txt
+          test -f build/AppDir/usr/share/doc/ghostdmi/licenses/GPL-3.0-or-later.txt
           cd /tmp
           "${GITHUB_WORKSPACE}/build/AppDir/AppRun" --synthetic --bind 127.0.0.1 --http-port 0 --https-port 0 --duration-sec 1
 
@@ -253,6 +256,13 @@ jobs:
             -BuildDir .\build\windows-msvc-release `
             -DllDir C:\vcpkg\installed\x64-windows\bin `
             -OutDir .\dist
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = Get-ChildItem .\dist\ghostdmi-*-windows-x64.zip | Select-Object -First 1
+          $entries = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName).Entries | ForEach-Object { $_.FullName -replace '\\','/' }
+          foreach ($req in @("THIRD_PARTY_NOTICES.md", "SOURCE_OFFER.txt", "licenses/GPL-3.0-or-later.txt")) {
+            if (-not ($entries | Where-Object { $_ -like "*/$req" })) { throw "Missing required compliance file in ZIP: $req" }
+          }
+          if ($entries | Where-Object { $_ -match 'pkgconf.*\.dll$' }) { throw "Excluded build-tool DLL pkgconf found inside ZIP" }
 
       - name: Upload Windows portable ZIP artifact
         if: ${{ inputs.upload_artifacts != false }}
