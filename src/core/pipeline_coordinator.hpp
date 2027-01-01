@@ -13,7 +13,7 @@
 #include "core/telemetry.hpp"
 #include "core/video_types.hpp"
 
-namespace llgss::core {
+namespace ghostdmi::core {
 
 struct PipelineConfig {
     DisplayTarget display{};
@@ -144,4 +144,4 @@ private:
     std::jthread dispatch_thread_;
 };
 
-} // namespace llgss::core
+} // namespace ghostdmi::core

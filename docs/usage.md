@@ -7,21 +7,21 @@ Both Linux and Windows launch the loopback-only (`127.0.0.1`) **Host Control UI*
 === "Linux"
 
     ```bash
-    # Prebuilt AppImage (add --appimage-extract-and-run if fuse2 is missing)
+    # Prebuilt v0.1.0 AppImage (add --appimage-extract-and-run if fuse2 is missing)
     ./llgss-0.1.0-x86_64.AppImage
 
     # Source build
-    ./build/linux-release/llgss
+    ./build/linux-release/ghostdmi
     ```
 
 === "Windows"
 
     ```powershell
-    # Prebuilt portable ZIP
+    # Prebuilt v0.1.0 portable ZIP (ghostdmi.exe on future releases)
     .\llgss.exe
 
     # Source build (from repository root so web/ resolves automatically)
-    .\build\windows-msvc-release\llgss.exe
+    .\build\windows-msvc-release\ghostdmi.exe
     ```
 
 Inside the Control UI you can:
@@ -32,8 +32,8 @@ Inside the Control UI you can:
 
 ## Connecting from Your TV or Browser
 
-1. In the Host Control UI, pick your capture display/options and click **Start Streaming**. On Linux, approve the XDG ScreenCast portal prompt; a `restore_token` is saved atomically to `~/.local/state/llgss/portal_token` with `0600` permissions.
-2. Copy one of the displayed **`https://...`** URLs (recommended for LG webOS; accept the self-signed certificate prompt once) or **`http://...`** URLs. LLGSS filters out loopback, tunnel, and VPN adapters (such as VMware, VirtualBox, Hyper-V, WSL, Tailscale, ZeroTier, and WireGuard) and displays at most 2 real LAN/Wi-Fi IPs (Ethernet first, then Wi-Fi).
+1. In the Host Control UI, pick your capture display/options and click **Start Streaming**. On Linux, approve the XDG ScreenCast portal prompt; a `restore_token` is saved atomically to `~/.local/state/ghostdmi/portal_token` with `0600` permissions.
+2. Copy one of the displayed **`https://...`** URLs (recommended for LG webOS; accept the self-signed certificate prompt once) or **`http://...`** URLs. GHostDMI filters out loopback, tunnel, and VPN adapters (such as VMware, VirtualBox, Hyper-V, WSL, Tailscale, ZeroTier, and WireGuard) and displays at most 2 real LAN/Wi-Fi IPs (Ethernet first, then Wi-Fi).
 3. If pairing-token auth is enabled (default), use the URL containing `?token=...` or paste the pairing token into the viewer prompt.
 4. On an LG TV, enable **Game Mode** for the lowest display scanout latency.
 
@@ -48,55 +48,55 @@ Inside the Control UI you can:
 === "Linux"
 
     ```bash
-    # With ufw active: adds temporary LAN-only LLGSS-MANAGED rules, runs unprivileged, cleans up on exit
+    # With ufw active: adds temporary LAN-only GHOSTDMI-MANAGED rules, runs unprivileged, cleans up on exit
     ./scripts/linux/run-with-firewall.sh -- \
-      ./build/linux-release/llgss --profile auto
+      ./build/linux-release/ghostdmi --profile auto
 
     # Non-RFC1918 local Wi-Fi/campus subnet (/16-/32; still rejects 0.0.0.0/0 and /8)
     ./scripts/linux/run-with-firewall.sh -- \
-      ./build/linux-release/llgss --allow-non-lan --profile auto
+      ./build/linux-release/ghostdmi --allow-non-lan --profile auto
 
     # Explicit subnet(s)
     ./scripts/linux/run-with-firewall.sh --subnet 192.168.1.0/24 -- \
-      ./build/linux-release/llgss --profile auto
+      ./build/linux-release/ghostdmi --profile auto
 
     # Without ufw (or when ports are already allowed on LAN)
-    ./build/linux-release/llgss --profile auto
+    ./build/linux-release/ghostdmi --profile auto
 
     # Synthetic 1080p60 NV12 test pattern + 440 Hz stereo audio (no display/portal needed)
-    ./build/linux-release/llgss --synthetic --bind 127.0.0.1 --profile auto
+    ./build/linux-release/ghostdmi --synthetic --bind 127.0.0.1 --profile auto
     ```
 
-    See [`scripts/linux/llgss.service.example`](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/scripts/linux/llgss.service.example) for an example systemd user unit.
+    See [`scripts/linux/ghostdmi.service.example`](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/scripts/linux/ghostdmi.service.example) for an example systemd user unit.
 
 === "Windows"
 
     ```powershell
     # Default: primary monitor, DXGI zero-copy D3D11 + WASAPI loopback audio
-    .\build\windows-msvc-release\llgss.exe --profile auto
+    .\build\windows-msvc-release\ghostdmi.exe --profile auto
 
     # Specific monitor ID or friendly name
-    .\build\windows-msvc-release\llgss.exe --display "\\.\DISPLAY2" --profile auto
+    .\build\windows-msvc-release\ghostdmi.exe --display "\\.\DISPLAY2" --profile auto
 
     # Force CPU NV12 staging fallback
-    .\build\windows-msvc-release\llgss.exe --force-shm --profile auto
+    .\build\windows-msvc-release\ghostdmi.exe --force-shm --profile auto
 
     # Override WASAPI render device or disable audio
-    .\build\windows-msvc-release\llgss.exe --audio-target "Headphones" --profile auto
-    .\build\windows-msvc-release\llgss.exe --no-audio --profile auto
+    .\build\windows-msvc-release\ghostdmi.exe --audio-target "Headphones" --profile auto
+    .\build\windows-msvc-release\ghostdmi.exe --no-audio --profile auto
 
     # Synthetic test pattern (no display required)
-    .\build\windows-msvc-release\llgss.exe --synthetic --bind 127.0.0.1 --profile auto
+    .\build\windows-msvc-release\ghostdmi.exe --synthetic --bind 127.0.0.1 --profile auto
     ```
 
     **Manual Windows Defender Firewall rules (elevated PowerShell):**
 
     ```powershell
-    New-NetFirewallRule -DisplayName "LLGSS Signaling (TCP LAN)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8080,8443 -RemoteAddress LocalSubnet -Profile Private
-    New-NetFirewallRule -DisplayName "LLGSS WebRTC Media (UDP LAN)" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 50000-50031 -RemoteAddress LocalSubnet -Profile Private
+    New-NetFirewallRule -DisplayName "GHostDMI Signaling (TCP LAN)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8080,8443 -RemoteAddress LocalSubnet -Profile Private
+    New-NetFirewallRule -DisplayName "GHostDMI WebRTC Media (UDP LAN)" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 50000-50031 -RemoteAddress LocalSubnet -Profile Private
 
     # Remove later
-    Remove-NetFirewallRule -DisplayName "LLGSS Signaling (TCP LAN)","LLGSS WebRTC Media (UDP LAN)"
+    Remove-NetFirewallRule -DisplayName "GHostDMI Signaling (TCP LAN)","GHostDMI WebRTC Media (UDP LAN)"
     ```
 
 ## Live Telemetry (`GET /metrics`)
@@ -119,7 +119,7 @@ Reported fields include:
 ## CLI Reference
 
 ```text
-Usage: llgss [options]
+Usage: ghostdmi [options]
   --ui                        Launch local Host Control UI (127.0.0.1 only; default when no args)
   --ui-port <port>            Control UI port (default: 18080, 0 = ephemeral)
   --no-open-browser           Do not auto-open the Control UI in a browser

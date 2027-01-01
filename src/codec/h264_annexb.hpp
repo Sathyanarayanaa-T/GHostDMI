@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-namespace llgss::codec {
+namespace ghostdmi::codec {
 
 enum class H264NalType : uint8_t {
     kUnspecified = 0,
@@ -97,4 +97,4 @@ struct AccessUnitSummary {
 /// Inspects a single encoded Annex-B access unit for SPS/PPS placement, B-slices, and profile.
 [[nodiscard]] AccessUnitSummary InspectAccessUnit(std::span<const uint8_t> annexb_data);
 
-} // namespace llgss::codec
+} // namespace ghostdmi::codec

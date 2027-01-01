@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
-# Manage LAN-scoped, comment-tagged ufw rules for LLGSS without granting the
+# Manage LAN-scoped, comment-tagged ufw rules for GHostDMI without granting the
 # daemon binary root privileges.
 #
 # Usage:
-#   llgss-firewall.sh up     [--subnet CIDR] [--http-port PORT] [--https-port PORT] [--udp-range BEGIN:END] [--comment TAG] [--dry-run]
-#   llgss-firewall.sh down   [--comment TAG] [--dry-run]
-#   llgss-firewall.sh status [--comment TAG] [--dry-run]
+#   ghostdmi-firewall.sh up     [--subnet CIDR] [--http-port PORT] [--https-port PORT] [--udp-range BEGIN:END] [--comment TAG] [--dry-run]
+#   ghostdmi-firewall.sh down   [--comment TAG] [--dry-run]
+#   ghostdmi-firewall.sh status [--comment TAG] [--dry-run]
 set -euo pipefail
 
 HTTP_PORT=8080
 HTTPS_PORT=8443
 UDP_RANGE="50000:50031"
 SUBNETS=()
-COMMENT="LLGSS-MANAGED"
+COMMENT="GHOSTDMI-MANAGED"
 ALLOW_NON_RFC1918=0
 DRY_RUN=0
 ACTION=""
 
 usage() {
     cat <<'EOF'
-Usage: llgss-firewall.sh <up|down|status> [options]
+Usage: ghostdmi-firewall.sh <up|down|status> [options]
 
 Actions:
   up       Add LAN-scoped ufw allow rules tagged with the comment marker.
@@ -34,14 +34,14 @@ Options:
   --http-port PORT      TCP HTTP signaling port (default: 8080).
   --https-port PORT     TCP HTTPS/WSS signaling port (default: 8443).
   --udp-range BEG:END   WebRTC UDP port range (default: 50000:50031).
-  --comment TAG         Rule tag comment (default: LLGSS-MANAGED).
+  --comment TAG         Rule tag comment (default: GHOSTDMI-MANAGED).
   --dry-run             Validate inputs and print ufw commands without executing them.
   -h, --help            Show this help message.
 EOF
 }
 
 die() {
-    echo "llgss-firewall: error: $*" >&2
+    echo "ghostdmi-firewall: error: $*" >&2
     exit 1
 }
 
@@ -255,7 +255,7 @@ cmd_up() {
         run_cmd ufw allow in proto udp from "${subnet}" to any port "${UDP_BEGIN}:${UDP_END}" comment "${COMMENT}"
     done
     if (( ! DRY_RUN )); then
-        echo "llgss-firewall: opened TCP ${HTTP_PORT},${HTTPS_PORT} and UDP ${UDP_BEGIN}:${UDP_END} for: ${SUBNETS[*]}"
+        echo "ghostdmi-firewall: opened TCP ${HTTP_PORT},${HTTPS_PORT} and UDP ${UDP_BEGIN}:${UDP_END} for: ${SUBNETS[*]}"
     fi
 }
 
@@ -264,9 +264,9 @@ cmd_down() {
     require_root_and_ufw
 
     if (( DRY_RUN )); then
-        if [[ -n "${LLGSS_MOCK_UFW_STATUS:-}" ]]; then
+        if [[ -n "${GHOSTDMI_MOCK_UFW_STATUS:-}" ]]; then
             local nums
-            nums="$(extract_tagged_rule_numbers_desc "${LLGSS_MOCK_UFW_STATUS}" "${COMMENT}")"
+            nums="$(extract_tagged_rule_numbers_desc "${GHOSTDMI_MOCK_UFW_STATUS}" "${COMMENT}")"
             if [[ -z "${nums}" ]]; then
                 echo "[dry-run] no rules tagged '${COMMENT}' to delete"
                 return 0

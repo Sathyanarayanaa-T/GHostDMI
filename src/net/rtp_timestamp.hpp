@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace llgss::net {
+namespace ghostdmi::net {
 
 inline constexpr uint32_t kVideoRtpClockRate = 90000U;
 inline constexpr uint32_t kAudioRtpClockRate = 48000U;
@@ -45,4 +45,4 @@ inline constexpr uint32_t kAudioRtpClockRate = 48000U;
     return RtpTimestampDelta(a, b) > 0;
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

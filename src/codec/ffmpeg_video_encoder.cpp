@@ -32,7 +32,7 @@ extern "C" {
 }
 #endif
 
-namespace llgss::codec {
+namespace ghostdmi::codec {
 namespace {
 
 #ifdef AV_PROFILE_H264_MAIN
@@ -840,4 +840,4 @@ bool FFmpegVideoEncoder::Encode(const core::GpuFrame& frame, core::EncodedPacket
     return true;
 }
 
-} // namespace llgss::codec
+} // namespace ghostdmi::codec

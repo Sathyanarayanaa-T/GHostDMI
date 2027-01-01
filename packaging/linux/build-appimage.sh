@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage and optionally package a portable Linux AppImage for LLGSS.
+# Stage and optionally package a portable Linux AppImage for GHostDMI.
 #
 # Recommended glibc baseline: build release AppImages on Ubuntu 22.04 LTS
 # (glibc 2.35) so the binary runs cleanly across Ubuntu LTS, Fedora, and
@@ -9,10 +9,10 @@
 #   packaging/linux/build-appimage.sh [options]
 #     --build-dir DIR   CMake build directory (default: build/linux-release)
 #     --appdir DIR      Staging AppDir path (default: build/AppDir)
-#     --output PATH     Output AppImage path (default: build/llgss-<version>-x86_64.AppImage)
+#     --output PATH     Output AppImage path (default: build/ghostdmi-<version>-x86_64.AppImage)
 #     --version VER     Override version string (default: parsed from CMakeLists.txt)
 #     --stage-only      Stage AppDir + run linkage audit, skip appimagetool/linuxdeploy
-#     --skip-build      Skip configuring/building if --build-dir already contains llgss
+#     --skip-build      Skip configuring/building if --build-dir already contains ghostdmi
 #     -h, --help        Show this help message
 set -euo pipefail
 
@@ -77,14 +77,14 @@ done
 
 if [[ -z "${VERSION}" ]]; then
     VERSION="$(awk '
-        /^project\(llgss/ { in_proj=1 }
+        /^project\(ghostdmi/ { in_proj=1 }
         in_proj && /VERSION[[:space:]]+[0-9]/ { print $2; exit }
     ' "${REPO_ROOT}/CMakeLists.txt")"
     [[ -n "${VERSION}" ]] || VERSION="0.1.0"
 fi
 
 if [[ -z "${OUTPUT}" ]]; then
-    OUTPUT="${REPO_ROOT}/build/llgss-${VERSION}-x86_64.AppImage"
+    OUTPUT="${REPO_ROOT}/build/ghostdmi-${VERSION}-x86_64.AppImage"
 fi
 
 if (( ! SKIP_BUILD )); then
@@ -96,32 +96,32 @@ if (( ! SKIP_BUILD )); then
     cmake --build "${BUILD_DIR}"
 fi
 
-[[ -x "${BUILD_DIR}/llgss" ]] || die "missing built binary at ${BUILD_DIR}/llgss"
+[[ -x "${BUILD_DIR}/ghostdmi" ]] || die "missing built binary at ${BUILD_DIR}/ghostdmi"
 
 echo "build-appimage: staging AppDir at ${APPDIR}"
 rm -rf "${APPDIR}"
 mkdir -p "${APPDIR}/usr/share/applications" \
          "${APPDIR}/usr/share/icons/hicolor/scalable/apps"
 
-cmake --install "${BUILD_DIR}" --prefix "${APPDIR}/usr" --component llgss
+cmake --install "${BUILD_DIR}" --prefix "${APPDIR}/usr" --component ghostdmi
 
 install -m 0755 "${SCRIPT_DIR}/AppRun" "${APPDIR}/AppRun"
-install -m 0644 "${SCRIPT_DIR}/llgss.desktop" "${APPDIR}/llgss.desktop"
-install -m 0644 "${SCRIPT_DIR}/llgss.desktop" "${APPDIR}/usr/share/applications/llgss.desktop"
-install -m 0644 "${SCRIPT_DIR}/llgss.svg" "${APPDIR}/llgss.svg"
-install -m 0644 "${SCRIPT_DIR}/llgss.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/llgss.svg"
-cp "${SCRIPT_DIR}/llgss.svg" "${APPDIR}/.DirIcon"
+install -m 0644 "${SCRIPT_DIR}/ghostdmi.desktop" "${APPDIR}/ghostdmi.desktop"
+install -m 0644 "${SCRIPT_DIR}/ghostdmi.desktop" "${APPDIR}/usr/share/applications/ghostdmi.desktop"
+install -m 0644 "${SCRIPT_DIR}/ghostdmi.svg" "${APPDIR}/ghostdmi.svg"
+install -m 0644 "${SCRIPT_DIR}/ghostdmi.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/ghostdmi.svg"
+cp "${SCRIPT_DIR}/ghostdmi.svg" "${APPDIR}/.DirIcon"
 
 # Sanity checks for required self-contained bundle assets.
-[[ -x "${APPDIR}/usr/bin/llgss" ]] || die "staged binary missing: ${APPDIR}/usr/bin/llgss"
-[[ -f "${APPDIR}/usr/share/llgss/web/index.html" ]] || die "staged web assets missing: ${APPDIR}/usr/share/llgss/web/index.html"
-[[ -x "${APPDIR}/usr/share/llgss/llgss-firewall.sh" ]] || die "staged firewall script missing: ${APPDIR}/usr/share/llgss/llgss-firewall.sh"
+[[ -x "${APPDIR}/usr/bin/ghostdmi" ]] || die "staged binary missing: ${APPDIR}/usr/bin/ghostdmi"
+[[ -f "${APPDIR}/usr/share/ghostdmi/web/index.html" ]] || die "staged web assets missing: ${APPDIR}/usr/share/ghostdmi/web/index.html"
+[[ -x "${APPDIR}/usr/share/ghostdmi/ghostdmi-firewall.sh" ]] || die "staged firewall script missing: ${APPDIR}/usr/share/ghostdmi/ghostdmi-firewall.sh"
 
 # Enforce zero hard-linked proprietary GPU libraries.
 READELF_BIN="$(command -v readelf || true)"
 [[ -n "${READELF_BIN}" ]] || die "'readelf' (binutils) is required for proprietary linkage audit"
 cmake -DREADELF="${READELF_BIN}" \
-      -DBINARY="${APPDIR}/usr/bin/llgss" \
+      -DBINARY="${APPDIR}/usr/bin/ghostdmi" \
       -P "${REPO_ROOT}/cmake/CheckNoProprietaryLinkage.cmake"
 
 # Refuse any accidentally staged proprietary GPU libraries inside AppDir/usr/lib.
@@ -135,7 +135,7 @@ fi
 
 # Print informational glibc baseline check.
 if command -v objdump >/dev/null 2>&1; then
-    MAX_GLIBC="$(objdump -T "${APPDIR}/usr/bin/llgss" 2>/dev/null \
+    MAX_GLIBC="$(objdump -T "${APPDIR}/usr/bin/ghostdmi" 2>/dev/null \
         | grep -oE 'GLIBC_[0-9]+\.[0-9]+' \
         | sort -Vu | tail -n 1 || true)"
     if [[ -n "${MAX_GLIBC}" ]]; then
@@ -157,9 +157,9 @@ if command -v linuxdeploy >/dev/null 2>&1; then
     APPIMAGE_EXTRACT_AND_RUN="${APPIMAGE_EXTRACT_AND_RUN:-1}" \
     OUTPUT="${OUTPUT}" \
     linuxdeploy --appdir "${APPDIR}" \
-        --executable "${APPDIR}/usr/bin/llgss" \
-        --desktop-file "${APPDIR}/llgss.desktop" \
-        --icon-file "${APPDIR}/llgss.svg" \
+        --executable "${APPDIR}/usr/bin/ghostdmi" \
+        --desktop-file "${APPDIR}/ghostdmi.desktop" \
+        --icon-file "${APPDIR}/ghostdmi.svg" \
         --exclude-library "libcuda*" \
         --exclude-library "libnvidia-encode*" \
         --exclude-library "libnvcuvid*" \

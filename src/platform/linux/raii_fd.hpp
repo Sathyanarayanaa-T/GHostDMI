@@ -4,7 +4,7 @@
 
 #include <utility>
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 
 /// Move-only RAII owner for a POSIX file descriptor.
 class UniqueFd {
@@ -53,4 +53,4 @@ private:
     int fd_ = -1;
 };
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

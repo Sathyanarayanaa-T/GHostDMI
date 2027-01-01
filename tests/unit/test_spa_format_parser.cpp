@@ -13,7 +13,7 @@
 
 namespace {
 
-using namespace llgss::platform::linux_cap;
+using namespace ghostdmi::platform::linux_cap;
 
 struct BuiltPod {
     alignas(8) uint8_t buffer[1024]{};

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace llgss::core {
+namespace ghostdmi::core {
 
 /// Configuration for the deterministic adaptive bitrate state machine.
 /// Default thresholds align with HLD.tex (step down when RTT > 25 ms or loss >= 2%;
@@ -68,4 +68,4 @@ private:
     uint64_t step_up_count_ = 0;
 };
 
-} // namespace llgss::core
+} // namespace ghostdmi::core

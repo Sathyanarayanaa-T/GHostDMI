@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 
 std::string_view CaptureMemoryModeName(CaptureMemoryMode mode) noexcept {
     switch (mode) {
@@ -116,4 +116,4 @@ DmaBufFallbackSnapshot DmaBufFallbackStateMachine::Snapshot() const {
     return snap;
 }
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

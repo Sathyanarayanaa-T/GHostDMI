@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Playwright E2E test for the loopback Host Control UI (`llgss --ui`)."""
+"""Playwright E2E test for the loopback Host Control UI (`ghostdmi --ui`)."""
 
 import argparse
 import re

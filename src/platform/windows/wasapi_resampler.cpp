@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 namespace {
 
 constexpr float kInvSqrt2 = 0.7071067811865475244f;
@@ -281,4 +281,4 @@ std::size_t WasapiResampler::PushInterleaved(const uint8_t* data,
     return out_frames.size() - before_count;
 }
 
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

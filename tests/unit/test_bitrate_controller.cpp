@@ -4,7 +4,7 @@
 
 #include "core/bitrate_controller.hpp"
 
-namespace llgss::core {
+namespace ghostdmi::core {
 namespace {
 
 TEST(BitrateControllerTest, StepsDownOnElevatedRttAndRespectsCooldown) {
@@ -129,4 +129,4 @@ TEST(BitrateControllerTest, HandlesZeroTimestampAndResetAndNonFiniteInputs) {
 }
 
 } // namespace
-} // namespace llgss::core
+} // namespace ghostdmi::core

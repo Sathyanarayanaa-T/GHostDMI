@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="llgss-csrf" content="__LLGSS_CSRF_TOKEN__">
-  <title>LLGSS Host Control</title>
+  <meta name="ghostdmi-csrf" content="__GHOSTDMI_CSRF_TOKEN__">
+  <title>GHostDMI Host Control</title>
   <link rel="icon" type="image/svg+xml" href="/control-icon.svg">
   <link rel="stylesheet" href="/control.css">
 </head>
@@ -16,7 +16,7 @@
       <div class="brand">
         <img src="/control-icon.svg" alt="" width="32" height="32" class="brand-icon">
         <div>
-          <h1 class="brand-title">LLGSS Host Control</h1>
+          <h1 class="brand-title">GHostDMI Host Control</h1>
           <p class="brand-subtitle">Local game streaming settings &amp; status (loopback only)</p>
         </div>
       </div>
@@ -323,7 +323,7 @@
               <div class="field" id="portalTokenPathField">
                 <label for="portalTokenPath">Linux Portal Token Path (optional)</label>
                 <input id="portalTokenPath" name="portal_token_path" type="text" autocomplete="off"
-                       placeholder="Default (~/.local/state/llgss/portal_token)">
+                       placeholder="Default (~/.local/state/ghostdmi/portal_token)">
                 <span class="field-help">Overrides where Wayland ScreenCast restore permission is stored.</span>
               </div>
             </div>
@@ -379,7 +379,7 @@
       <div class="section-head">
         <div>
           <h2 id="firewall-heading">Firewall &amp; LAN Access</h2>
-          <p class="muted">Opens only the active LLGSS ports for your local network while streaming (never runs <code>sudo</code> inside the daemon).</p>
+          <p class="muted">Opens only the active GHostDMI ports for your local network while streaming (never runs <code>sudo</code> inside the daemon).</p>
         </div>
         <span id="firewallBadge" class="badge badge-neutral">
           <span id="firewallGlyph" aria-hidden="true">■</span>
@@ -403,7 +403,7 @@
           <input type="checkbox" id="manageFirewall">
           <span class="toggle-text">
             <strong>Auto-open firewall ports when streaming starts</strong>
-            <span class="field-help">Prompts via your desktop password dialog (<code>pkexec</code>) on Start and removes only <code>LLGSS-MANAGED</code> rules on Stop.</span>
+            <span class="field-help">Prompts via your desktop password dialog (<code>pkexec</code>) on Start and removes only <code>GHOSTDMI-MANAGED</code> rules on Stop.</span>
           </span>
         </label>
 
@@ -412,7 +412,7 @@
             <span aria-hidden="true">●</span> Open Firewall Ports Now
           </button>
           <button id="closeFirewallBtn" type="button" class="btn btn-subtle">
-            <span aria-hidden="true">■</span> Close LLGSS Rules
+            <span aria-hidden="true">■</span> Close GHostDMI Rules
           </button>
           <button id="refreshFirewallBtn" type="button" class="btn btn-subtle">
             <span aria-hidden="true">⟳</span> Refresh Network

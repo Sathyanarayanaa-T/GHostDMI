@@ -16,7 +16,7 @@
 #include "core/telemetry.hpp"
 #include "core/video_types.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 
 /// Builds a `libdatachannel` `rtc::Configuration` strictly wired to `NetworkConfig`
 /// (`portRangeBegin` / `portRangeEnd`, LAN-only disables external ICE servers).
@@ -151,4 +151,4 @@ private:
     std::atomic<uint64_t> last_rtt_poll_us_{0};
 };
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

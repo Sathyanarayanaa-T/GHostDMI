@@ -9,7 +9,7 @@
 
 #include "core/network_config.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 struct EvpPkeyDeleter {
@@ -75,7 +75,7 @@ TlsContextPtr CreateInMemorySelfSignedTlsContext(const std::vector<std::string>&
     if (X509_NAME_add_entry_by_txt(name.get(),
                                    "CN",
                                    MBSTRING_ASC,
-                                   reinterpret_cast<const unsigned char*>("LLGSS Local Host"),
+                                   reinterpret_cast<const unsigned char*>("GHostDMI Local Host"),
                                    -1,
                                    -1,
                                    0) != 1) {
@@ -144,4 +144,4 @@ TlsContextPtr CreateInMemorySelfSignedTlsContext(const std::vector<std::string>&
     return ctx;
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

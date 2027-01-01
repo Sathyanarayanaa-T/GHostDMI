@@ -1,4 +1,4 @@
-# Contributing to LLGSS
+# Contributing to GHostDMI
 
 Contributions and bug reports are welcome. Follow these repository rules so builds, packaging, and cross-platform architecture stay clean.
 
@@ -57,4 +57,4 @@ python3 documentations/code/tex_to_pdf.py
 
 ## License
 
-By contributing to LLGSS, you agree that your contributions will be licensed under the **MIT License** — see [LICENSE](LICENSE).
+By contributing to GHostDMI, you agree that your contributions will be licensed under the **MIT License** — see [LICENSE](LICENSE).

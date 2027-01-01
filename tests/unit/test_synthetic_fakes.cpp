@@ -12,20 +12,20 @@
 namespace {
 
 TEST(SyntheticVideoCaptureTest, Emits1080pNv12WithBarcodeRoundTripAndRaiiRelease) {
-    llgss::fakes::SyntheticVideoCapture cap(false);
+    ghostdmi::fakes::SyntheticVideoCapture cap(false);
     ASSERT_TRUE(cap.Initialize({"synthetic", 1920, 1080, 60}));
 
     constexpr std::size_t kExpectedSize = 1920u * 1080u * 3u / 2u;
     uint64_t prev_pts = 0;
 
     for (uint32_t expected_id = 0; expected_id < 5; ++expected_id) {
-        llgss::core::GpuFrame frame;
+        ghostdmi::core::GpuFrame frame;
         ASSERT_TRUE(cap.AcquireFrame(frame, 100));
         EXPECT_EQ(frame.width, 1920u);
         EXPECT_EQ(frame.height, 1080u);
         EXPECT_EQ(frame.stride, 1920u);
         EXPECT_EQ(frame.data_size, kExpectedSize);
-        EXPECT_EQ(frame.format, llgss::core::PixelFormat::kNv12);
+        EXPECT_EQ(frame.format, ghostdmi::core::PixelFormat::kNv12);
         EXPECT_FALSE(frame.is_zero_copy);
         ASSERT_NE(frame.native_handle, nullptr);
 
@@ -36,10 +36,10 @@ TEST(SyntheticVideoCaptureTest, Emits1080pNv12WithBarcodeRoundTripAndRaiiRelease
 
         const auto* base = static_cast<const uint8_t*>(frame.native_handle);
         std::span<const uint8_t> y_plane(base, 1920u * 1080u);
-        const auto decoded = llgss::fakes::SyntheticVideoCapture::DecodeBarcode(
+        const auto decoded = ghostdmi::fakes::SyntheticVideoCapture::DecodeBarcode(
             y_plane, frame.width, frame.height, frame.stride);
         ASSERT_TRUE(decoded.valid);
-        EXPECT_EQ(decoded.magic, llgss::fakes::SyntheticVideoCapture::kBarcodeMagic);
+        EXPECT_EQ(decoded.magic, ghostdmi::fakes::SyntheticVideoCapture::kBarcodeMagic);
         EXPECT_EQ(decoded.frame_id, expected_id);
         EXPECT_EQ(decoded.pts_us, frame.pts_us);
 
@@ -54,15 +54,15 @@ TEST(SyntheticVideoCaptureTest, Emits1080pNv12WithBarcodeRoundTripAndRaiiRelease
 }
 
 TEST(SyntheticVideoCaptureTest, Enforces60FpsCadenceAndSurvivesCaptureDestruction) {
-    llgss::core::GpuFrame escaped_frame;
+    ghostdmi::core::GpuFrame escaped_frame;
     {
-        llgss::fakes::SyntheticVideoCapture cap(true);
+        ghostdmi::fakes::SyntheticVideoCapture cap(true);
         ASSERT_TRUE(cap.Initialize({"synthetic", 640, 360, 60}));
 
         std::vector<uint64_t> timestamps;
         timestamps.reserve(6);
         for (int i = 0; i < 6; ++i) {
-            llgss::core::GpuFrame frame;
+            ghostdmi::core::GpuFrame frame;
             ASSERT_TRUE(cap.AcquireFrame(frame, 100));
             timestamps.push_back(frame.pts_us);
             if (i == 5) {
@@ -85,15 +85,15 @@ TEST(SyntheticVideoCaptureTest, Enforces60FpsCadenceAndSurvivesCaptureDestructio
 }
 
 TEST(SyntheticVideoCaptureTest, RejectsInvalidTargetDimensions) {
-    llgss::fakes::SyntheticVideoCapture cap(false);
+    ghostdmi::fakes::SyntheticVideoCapture cap(false);
     EXPECT_FALSE(cap.Initialize({"too-small", 128, 64, 60}));
     EXPECT_FALSE(cap.Initialize({"odd-width", 321, 240, 60}));
     EXPECT_FALSE(cap.Initialize({"zero-fps", 320, 240, 0}));
 }
 
 TEST(SyntheticAudioCaptureTest, Emits48kHzStereoPhaseContinuous440HzSine) {
-    llgss::fakes::SyntheticAudioCapture cap(false, 440.0, 0.5);
-    llgss::core::AudioFormat fmt{48000, 2, 480}; // 10 ms @ 48 kHz
+    ghostdmi::fakes::SyntheticAudioCapture cap(false, 440.0, 0.5);
+    ghostdmi::core::AudioFormat fmt{48000, 2, 480}; // 10 ms @ 48 kHz
     ASSERT_TRUE(cap.Initialize(fmt));
 
     constexpr int kBlocks = 20; // 200 ms = 9,600 samples/channel (88 full cycles at 440 Hz)
@@ -102,7 +102,7 @@ TEST(SyntheticAudioCaptureTest, Emits48kHzStereoPhaseContinuous440HzSine) {
 
     uint64_t prev_pts = 0;
     for (int b = 0; b < kBlocks; ++b) {
-        llgss::core::AudioFrame frame;
+        ghostdmi::core::AudioFrame frame;
         ASSERT_TRUE(cap.AcquireFrame(frame, 100));
         EXPECT_EQ(frame.sample_rate, 48000u);
         EXPECT_EQ(frame.channels, 2u);
@@ -157,14 +157,14 @@ TEST(SyntheticAudioCaptureTest, Emits48kHzStereoPhaseContinuous440HzSine) {
 }
 
 TEST(SyntheticAudioCaptureTest, StopUnblocksAcquireFrame) {
-    llgss::fakes::SyntheticAudioCapture cap(true);
+    ghostdmi::fakes::SyntheticAudioCapture cap(true);
     ASSERT_TRUE(cap.Initialize({48000, 2, 480}));
 
-    llgss::core::AudioFrame first;
+    ghostdmi::core::AudioFrame first;
     ASSERT_TRUE(cap.AcquireFrame(first, 100));
     cap.Stop();
 
-    llgss::core::AudioFrame after_stop;
+    ghostdmi::core::AudioFrame after_stop;
     EXPECT_FALSE(cap.AcquireFrame(after_stop, 100));
 }
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# AppImage entry point for LLGSS. Resolves bundled web/ assets automatically
+# AppImage entry point for GHostDMI. Resolves bundled web/ assets automatically
 # while preserving the caller's working directory and CLI flags.
 set -eu
 
@@ -20,9 +20,9 @@ for arg in "$@"; do
     esac
 done
 
-WEB_DIR="${APPDIR}/usr/share/llgss/web"
+WEB_DIR="${APPDIR}/usr/share/ghostdmi/web"
 if [ "${has_web_dir}" -eq 0 ] && [ -d "${WEB_DIR}" ]; then
-    exec "${APPDIR}/usr/bin/llgss" --web-dir "${WEB_DIR}" "$@"
+    exec "${APPDIR}/usr/bin/ghostdmi" --web-dir "${WEB_DIR}" "$@"
 fi
 
-exec "${APPDIR}/usr/bin/llgss" "$@"
+exec "${APPDIR}/usr/bin/ghostdmi" "$@"

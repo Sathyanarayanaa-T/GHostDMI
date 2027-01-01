@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace llgss::core {
+namespace ghostdmi::core {
 
 /// Platform-agnostic network & LAN-access defaults shared between signaling,
 /// WebRTC transport (`libdatachannel` `portRangeBegin` / `portRangeEnd`), and
@@ -213,4 +213,4 @@ enum class NetworkConfigError : uint8_t {
            (IsIn192Dot168(ip) && IsIn192Dot168(last_ip));
 }
 
-} // namespace llgss::core
+} // namespace ghostdmi::core

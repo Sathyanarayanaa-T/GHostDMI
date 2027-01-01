@@ -8,9 +8,9 @@
 
 struct OpusEncoder;
 
-namespace llgss::codec {
+namespace ghostdmi::codec {
 
-/// Low-latency Opus audio encoder implementing `llgss::core::IAudioEncoder`.
+/// Low-latency Opus audio encoder implementing `ghostdmi::core::IAudioEncoder`.
 /// Defaults match HLD.tex: 48 kHz stereo, 128 kbps CBR, 10 ms (480) or 20 ms (960) framing,
 /// `OPUS_APPLICATION_RESTRICTED_LOWDELAY`.
 class OpusAudioEncoder final : public core::IAudioEncoder {
@@ -52,4 +52,4 @@ private:
     std::string last_error_;
 };
 
-} // namespace llgss::codec
+} // namespace ghostdmi::codec

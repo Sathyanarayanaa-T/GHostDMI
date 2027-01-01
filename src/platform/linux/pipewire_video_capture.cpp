@@ -23,7 +23,7 @@
 
 #include "core/clock.hpp"
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 namespace {
 
 constexpr std::size_t kMaxPendingFrames = 2;
@@ -240,7 +240,7 @@ struct PipeWireVideoCapture::Impl {
         (void)seq;
         std::string msg = std::string("PipeWire core error (") + std::to_string(res) +
                           "): " + (message != nullptr ? message : spa_strerror(res));
-        std::cerr << "[llgss][pw-video] " << msg << '\n';
+        std::cerr << "[ghostdmi][pw-video] " << msg << '\n';
         std::lock_guard<std::mutex> lock(owner->error_mutex_);
         owner->last_error_ = std::move(msg);
     }
@@ -248,7 +248,7 @@ struct PipeWireVideoCapture::Impl {
     void HandleStateChanged(enum pw_stream_state old_state,
                             enum pw_stream_state new_state,
                             const char* error) {
-        std::cout << "[llgss][pw-video] state: " << pw_stream_state_as_string(old_state)
+        std::cout << "[ghostdmi][pw-video] state: " << pw_stream_state_as_string(old_state)
                   << " -> " << pw_stream_state_as_string(new_state);
         if (error != nullptr && error[0] != '\0') {
             std::cout << " (error: " << error << ')';
@@ -267,7 +267,7 @@ struct PipeWireVideoCapture::Impl {
         OfferedVideoFormat offered{};
         const std::size_t pod_bytes = sizeof(struct spa_pod) + SPA_ROUND_UP_N(param->size, 8);
         if (!ParseRawVideoFormatPod(reinterpret_cast<const uint8_t*>(param), pod_bytes, offered)) {
-            std::cerr << "[llgss][pw-video] failed to parse offered SPA_PARAM_Format pod ("
+            std::cerr << "[ghostdmi][pw-video] failed to parse offered SPA_PARAM_Format pod ("
                       << pod_bytes << " bytes)\n";
             return;
         }
@@ -282,13 +282,13 @@ struct PipeWireVideoCapture::Impl {
             owner->options_.allow_implicit_invalid);
 
         if (!selected.found) {
-            std::cerr << "[llgss][pw-video] no usable format selected from offered fmt="
+            std::cerr << "[ghostdmi][pw-video] no usable format selected from offered fmt="
                       << SpaFormatToName(offered.format) << " " << offered.width << 'x'
                       << offered.height << '\n';
             return;
         }
 
-        std::cout << "[llgss][pw-video] format: " << SpaFormatToName(selected.format)
+        std::cout << "[ghostdmi][pw-video] format: " << SpaFormatToName(selected.format)
                   << ' ' << selected.width << 'x' << selected.height
                   << " fps=" << selected.fps_num << '/' << selected.fps_den
                   << " dmabuf=" << (selected.use_dmabuf ? "yes" : "no")
@@ -380,7 +380,7 @@ struct PipeWireVideoCapture::Impl {
 
         if (!logged_first_frame) {
             logged_first_frame = true;
-            std::cout << "[llgss][pw-video] first buffer: type=" << d0.type
+            std::cout << "[ghostdmi][pw-video] first buffer: type=" << d0.type
                       << " fd=" << d0.fd
                       << " data=" << (d0.data != nullptr ? "mapped" : "null")
                       << " fmt=" << SpaFormatToName(fmt)
@@ -529,7 +529,7 @@ struct PipeWireVideoCapture::Impl {
         if (mapped_base == nullptr || mapped_len == 0 || d0.chunk == nullptr) {
             if (!logged_process_drop) {
                 logged_process_drop = true;
-                std::cerr << "[llgss][pw-video] dropping empty/unmapped SHM buffer (type="
+                std::cerr << "[ghostdmi][pw-video] dropping empty/unmapped SHM buffer (type="
                           << d0.type << " fd=" << d0.fd
                           << " maxsize=" << d0.maxsize
                           << " chunk=" << (d0.chunk != nullptr ? "ok" : "null")
@@ -577,7 +577,7 @@ struct PipeWireVideoCapture::Impl {
         if (!converted) {
             if (!logged_process_drop) {
                 logged_process_drop = true;
-                std::cerr << "[llgss][pw-video] SHM frame conversion failed (fmt="
+                std::cerr << "[ghostdmi][pw-video] SHM frame conversion failed (fmt="
                           << SpaFormatToName(fmt) << " " << w << 'x' << h
                           << " stride=" << src_stride << " mapped_len=" << mapped_len << ")\n";
             }
@@ -670,7 +670,7 @@ bool PipeWireVideoCapture::Initialize(const core::DisplayTarget& target) {
     pw_init(nullptr, nullptr);
     impl->pw_initialized = true;
 
-    impl->loop = pw_thread_loop_new("llgss-pw-video", nullptr);
+    impl->loop = pw_thread_loop_new("ghostdmi-pw-video", nullptr);
     if (impl->loop == nullptr) {
         std::lock_guard<std::mutex> lock(error_mutex_);
         last_error_ = "pw_thread_loop_new failed";
@@ -748,7 +748,7 @@ bool PipeWireVideoCapture::Initialize(const core::DisplayTarget& target) {
         "Screen",
         nullptr);
 
-    impl->stream = pw_stream_new(impl->core, "llgss-video-capture", props);
+    impl->stream = pw_stream_new(impl->core, "ghostdmi-video-capture", props);
     if (impl->stream == nullptr) {
         destroy_partial();
         std::lock_guard<std::mutex> lock(error_mutex_);
@@ -930,4 +930,4 @@ std::string PipeWireVideoCapture::last_error() const {
     return last_error_;
 }
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

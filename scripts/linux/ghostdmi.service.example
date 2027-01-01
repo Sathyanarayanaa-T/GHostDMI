@@ -1,26 +1,26 @@
-# Example systemd unit for running LLGSS as an unprivileged user while managing
+# Example systemd unit for running GHostDMI as an unprivileged user while managing
 # LAN-scoped ufw rules only for the lifetime of the service.
 #
 # NOT installed or enabled automatically. Adjust paths, user, and LAN subnet
-# before copying to /etc/systemd/system/llgss.service.
+# before copying to /etc/systemd/system/ghostdmi.service.
 #
 # Note: The leading '+' prefix on ExecStartPre/ExecStopPost (systemd >= 231)
 # runs ONLY the firewall helper with elevated privileges; ExecStart stays
-# strictly unprivileged under User=llgss.
+# strictly unprivileged under User=ghostdmi.
 
 [Unit]
-Description=LLGSS Low-Latency Game Streaming Service (LAN-only)
+Description=GHostDMI — Possess your TV. (LAN-only)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=llgss
-Group=llgss
+User=ghostdmi
+Group=ghostdmi
 
-ExecStartPre=+/usr/local/lib/llgss/llgss-firewall.sh up --subnet 192.168.1.0/24 --http-port 8080 --https-port 8443 --udp-range 50000:50031
-ExecStart=/usr/local/bin/llgss
-ExecStopPost=+/usr/local/lib/llgss/llgss-firewall.sh down
+ExecStartPre=+/usr/local/lib/ghostdmi/ghostdmi-firewall.sh up --subnet 192.168.1.0/24 --http-port 8080 --https-port 8443 --udp-range 50000:50031
+ExecStart=/usr/local/bin/ghostdmi
+ExecStopPost=+/usr/local/lib/ghostdmi/ghostdmi-firewall.sh down
 
 Restart=on-failure
 RestartSec=3

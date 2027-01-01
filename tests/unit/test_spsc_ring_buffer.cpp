@@ -24,13 +24,13 @@ void TrackedFrameDeleter(void* native_handle, int64_t native_fd, void* context) 
     counters->destroyed.fetch_add(1, std::memory_order_release);
 }
 
-llgss::core::GpuFrame MakeTrackedFrame(uint64_t id, DeleterCounters& counters) {
+ghostdmi::core::GpuFrame MakeTrackedFrame(uint64_t id, DeleterCounters& counters) {
     counters.created.fetch_add(1, std::memory_order_release);
-    llgss::core::GpuFrame frame;
+    ghostdmi::core::GpuFrame frame;
     frame.native_fd = static_cast<int64_t>(id);
     frame.frame_id = id;
-    frame.pts_us = llgss::core::NowUs();
-    frame.format = llgss::core::PixelFormat::kDmaBuf;
+    frame.pts_us = ghostdmi::core::NowUs();
+    frame.format = ghostdmi::core::PixelFormat::kDmaBuf;
     frame.is_zero_copy = true;
     frame.deleter = &TrackedFrameDeleter;
     frame.deleter_context = &counters;
@@ -38,10 +38,10 @@ llgss::core::GpuFrame MakeTrackedFrame(uint64_t id, DeleterCounters& counters) {
 }
 
 TEST(MonotonicClockTest, TimestampIsMonotonicallyNonDecreasing) {
-    llgss::core::MonotonicClock clk;
-    const uint64_t t0 = llgss::core::NowUs();
+    ghostdmi::core::MonotonicClock clk;
+    const uint64_t t0 = ghostdmi::core::NowUs();
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
-    const uint64_t t1 = llgss::core::NowUs();
+    const uint64_t t1 = ghostdmi::core::NowUs();
     EXPECT_GE(t1, t0);
     EXPECT_GE(clk.ElapsedUs(), 1000u);
 
@@ -50,7 +50,7 @@ TEST(MonotonicClockTest, TimestampIsMonotonicallyNonDecreasing) {
 }
 
 TEST(SpscRingBufferTest, CapacityOneOverwritesOldestAndInvokesDeleter) {
-    llgss::core::SpscRingBuffer<llgss::core::GpuFrame, 1> rb;
+    ghostdmi::core::SpscRingBuffer<ghostdmi::core::GpuFrame, 1> rb;
     DeleterCounters counters;
 
     EXPECT_TRUE(rb.empty());
@@ -88,7 +88,7 @@ TEST(SpscRingBufferTest, CapacityOneOverwritesOldestAndInvokesDeleter) {
 }
 
 TEST(SpscRingBufferTest, CapacityTwoPreservesFifoAndDropsOldestOnOverflow) {
-    llgss::core::SpscRingBuffer<llgss::core::GpuFrame, 2> rb;
+    ghostdmi::core::SpscRingBuffer<ghostdmi::core::GpuFrame, 2> rb;
     DeleterCounters counters;
 
     rb.Push(MakeTrackedFrame(10, counters));
@@ -123,7 +123,7 @@ TEST(SpscRingBufferTest, CapacityTwoPreservesFifoAndDropsOldestOnOverflow) {
 }
 
 TEST(SpscRingBufferTest, WrapAroundAndStalledConsumerNeverBlockProducer) {
-    llgss::core::SpscRingBuffer<llgss::core::GpuFrame, 2> rb;
+    ghostdmi::core::SpscRingBuffer<ghostdmi::core::GpuFrame, 2> rb;
     DeleterCounters counters;
 
     // Interleaved wrap-around cycles.
@@ -160,7 +160,7 @@ TEST(SpscRingBufferTest, WrapAroundAndStalledConsumerNeverBlockProducer) {
 TEST(SpscRingBufferTest, DestructorReleasesRemainingOwnedFrames) {
     DeleterCounters counters;
     {
-        llgss::core::SpscRingBuffer<llgss::core::GpuFrame, 2> rb;
+        ghostdmi::core::SpscRingBuffer<ghostdmi::core::GpuFrame, 2> rb;
         rb.Push(MakeTrackedFrame(1, counters));
         rb.Push(MakeTrackedFrame(2, counters));
         EXPECT_EQ(counters.destroyed.load(), 0u);
@@ -170,7 +170,7 @@ TEST(SpscRingBufferTest, DestructorReleasesRemainingOwnedFrames) {
 
 TEST(SpscRingBufferSanitizerTest, ConcurrentStress150kCapacityOne) {
     constexpr uint64_t kTotalItems = 150000;
-    llgss::core::SpscRingBuffer<llgss::core::GpuFrame, 1> rb;
+    ghostdmi::core::SpscRingBuffer<ghostdmi::core::GpuFrame, 1> rb;
     DeleterCounters counters;
     std::atomic<bool> producer_done{false};
     std::atomic<uint64_t> consumed{0};
@@ -217,7 +217,7 @@ TEST(SpscRingBufferSanitizerTest, ConcurrentStress150kCapacityOne) {
 
 TEST(SpscRingBufferSanitizerTest, ConcurrentStress150kCapacityTwo) {
     constexpr uint64_t kTotalItems = 150000;
-    llgss::core::SpscRingBuffer<llgss::core::GpuFrame, 2> rb;
+    ghostdmi::core::SpscRingBuffer<ghostdmi::core::GpuFrame, 2> rb;
     DeleterCounters counters;
     std::atomic<bool> producer_done{false};
     std::atomic<uint64_t> consumed{0};
@@ -264,10 +264,10 @@ TEST(SpscRingBufferSanitizerTest, ConcurrentStress150kCapacityTwo) {
 TEST(SpscRingBufferTest, GpuFrameMoveSemanticsAndDoubleResetSafety) {
     DeleterCounters counters;
     {
-        llgss::core::GpuFrame a = MakeTrackedFrame(42, counters);
+        ghostdmi::core::GpuFrame a = MakeTrackedFrame(42, counters);
         EXPECT_TRUE(static_cast<bool>(a));
 
-        llgss::core::GpuFrame b = std::move(a);
+        ghostdmi::core::GpuFrame b = std::move(a);
         EXPECT_FALSE(static_cast<bool>(a));
         EXPECT_TRUE(static_cast<bool>(b));
         EXPECT_EQ(b.native_fd, 42);

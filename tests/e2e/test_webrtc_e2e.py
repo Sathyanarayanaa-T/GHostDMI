@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Playwright headless Chromium E2E test for Phase 3 LLGSS WebRTC streaming."""
+"""Playwright headless Chromium E2E test for Phase 3 GHostDMI WebRTC streaming."""
 
 import argparse
 import signal
@@ -43,7 +43,7 @@ def read_pairing_token(proc: subprocess.Popen, timeout_s: float = 10.0) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--binary", required=True, help="Path to llgss binary")
+    parser.add_argument("--binary", required=True, help="Path to ghostdmi binary")
     parser.add_argument("--web-dir", required=True, help="Path to web/ static dir")
     args = parser.parse_args()
 

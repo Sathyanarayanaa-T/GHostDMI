@@ -12,7 +12,7 @@
 #include <spa/pod/pod.h>
 #include <spa/utils/type.h>
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 namespace {
 
 static_assert(kDrmFormatModLinear == DRM_FORMAT_MOD_LINEAR);
@@ -510,4 +510,4 @@ bool ConvertRgb32ToNv12(const uint8_t* src,
     return true;
 }
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

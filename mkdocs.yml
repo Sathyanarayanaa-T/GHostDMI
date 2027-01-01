@@ -1,5 +1,5 @@
-site_name: LLGSS
-site_description: Self-hosted C++20 WebRTC desktop streamer for LG webOS and browsers.
+site_name: GHostDMI
+site_description: Possess your TV. Self-hosted C++20 WebRTC desktop streamer for LG webOS and browsers.
 site_url: https://sathyanarayanaa-t.github.io/LLGSS/
 repo_url: https://github.com/Sathyanarayanaa-T/LLGSS
 repo_name: Sathyanarayanaa-T/LLGSS
@@ -7,33 +7,38 @@ edit_uri: edit/master/docs/
 
 theme:
   name: material
-  logo: assets/llgss.svg
-  favicon: assets/llgss.svg
+  logo: assets/ghostdmi.svg
+  favicon: assets/ghostdmi.svg
   language: en
   palette:
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
-      primary: indigo
-      accent: blue
-      toggle:
-        icon: material/brightness-7
-        name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
-      accent: blue
+      primary: black
+      accent: white
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: white
+      accent: black
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
   features:
     - navigation.tabs
     - navigation.sections
+    - navigation.indexes
     - navigation.top
+    - navigation.footer
     - search.suggest
     - search.highlight
     - content.code.copy
     - content.tabs.link
     - toc.follow
+
+extra_css:
+  - stylesheets/extra.css
 
 plugins:
   - search
@@ -41,6 +46,7 @@ plugins:
 markdown_extensions:
   - admonition
   - attr_list
+  - md_in_html
   - tables
   - toc:
       permalink: true
@@ -56,10 +62,20 @@ markdown_extensions:
 
 nav:
   - Home: index.md
+  - Docs:
+      - Get Started:
+          - How It Works: how-it-works.md
+          - Installation: install.md
+      - Guides:
+          - Usage & CLI: usage.md
+          - Troubleshooting: troubleshooting.md
+      - Engineering:
+          - Security & Architecture: architecture.md
+          - Testing & Packaging: testing.md
+      - Project:
+          - Contributing: https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/CONTRIBUTING.md
+          - HLD (PDF): https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/HLD.pdf
   - How It Works: how-it-works.md
   - Install: install.md
-  - Usage & CLI: usage.md
-  - Troubleshooting: troubleshooting.md
-  - Security & Architecture: architecture.md
-  - Testing & Packaging: testing.md
-  - Contributing: https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/CONTRIBUTING.md
+  - CLI: usage.md
+  - Architecture: architecture.md

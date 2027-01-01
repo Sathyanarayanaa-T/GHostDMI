@@ -16,7 +16,7 @@
 #include "core/video_types.hpp"
 #include "net/tls_cert.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 
 struct SignalingServerConfig {
     core::NetworkConfig network{};
@@ -141,4 +141,4 @@ private:
     std::atomic<uint64_t> keyframe_requests_{0};
 };
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

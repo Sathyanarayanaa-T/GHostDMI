@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 
 // Matches DRM_FORMAT_MOD_INVALID / DRM_FORMAT_MOD_LINEAR without requiring drm_fourcc.h in headers.
 inline constexpr uint64_t kDrmFormatModLinear = 0x0000000000000000ULL;
@@ -91,4 +91,4 @@ struct SelectedVideoFormat {
                                       uint8_t* dst_nv12,
                                       uint32_t dst_stride) noexcept;
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

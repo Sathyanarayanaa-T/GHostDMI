@@ -5,7 +5,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace llgss::fakes {
+namespace ghostdmi::fakes {
 namespace {
 
 constexpr double kTwoPi = 2.0 * std::numbers::pi;
@@ -105,4 +105,4 @@ void SyntheticAudioCapture::Stop() noexcept {
     cv_.notify_all();
 }
 
-} // namespace llgss::fakes
+} // namespace ghostdmi::fakes

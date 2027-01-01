@@ -40,12 +40,12 @@
 #include "net/sdp_profile.hpp"
 #include "net/signaling_server.hpp"
 
-#if LLGSS_ENABLE_SYNTHETIC_MODE
+#if GHOSTDMI_ENABLE_SYNTHETIC_MODE
 #include "fakes/synthetic_audio_capture.hpp"
 #include "fakes/synthetic_video_capture.hpp"
 #endif
 
-#if defined(__linux__) && LLGSS_HAS_LINUX_CAPTURE
+#if defined(__linux__) && GHOSTDMI_HAS_LINUX_CAPTURE
 #include "platform/linux/dmabuf_fallback.hpp"
 #include "platform/linux/firewall_manager.hpp"
 #include "platform/linux/pipewire_audio_capture.hpp"
@@ -54,7 +54,7 @@
 #include "platform/linux/xdg_portal_session.hpp"
 #endif
 
-#if defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
+#if defined(_WIN32) && GHOSTDMI_HAS_WINDOWS_CAPTURE
 #include "platform/windows/dxgi_video_capture.hpp"
 #include "platform/windows/wasapi_audio_capture.hpp"
 #endif
@@ -79,7 +79,7 @@ std::filesystem::path ResolveDefaultWebDir(const char* argv0) {
             const auto exe_dir = exe_path.parent_path();
             const std::filesystem::path candidates[] = {
                 exe_dir / "web",
-                exe_dir / ".." / "share" / "llgss" / "web",
+                exe_dir / ".." / "share" / "ghostdmi" / "web",
                 exe_dir / ".." / ".." / "web",
             };
             for (const auto& candidate : candidates) {
@@ -90,7 +90,7 @@ std::filesystem::path ResolveDefaultWebDir(const char* argv0) {
             }
         }
     }
-    return std::filesystem::path(LLGSS_DEFAULT_WEB_DIR);
+    return std::filesystem::path(GHOSTDMI_DEFAULT_WEB_DIR);
 }
 
 struct DaemonOptions {
@@ -112,7 +112,7 @@ struct DaemonOptions {
     std::filesystem::path portal_token_path;
     std::string audio_target;
     std::string display_id;
-    llgss::core::NetworkConfig network{};
+    ghostdmi::core::NetworkConfig network{};
     std::string profile = "auto";
     std::string encoder = "auto";
     uint32_t width = 1920;
@@ -149,13 +149,13 @@ bool ParsePort(std::string_view text, uint16_t& out) {
     return true;
 }
 
-llgss::codec::VideoEncoderBackend ParseEncoderBackend(std::string_view name) {
-    if (name == "nvenc" || name == "h264_nvenc") return llgss::codec::VideoEncoderBackend::kNvenc;
-    if (name == "vaapi" || name == "h264_vaapi") return llgss::codec::VideoEncoderBackend::kVaapi;
-    if (name == "amf" || name == "h264_amf") return llgss::codec::VideoEncoderBackend::kAmf;
-    if (name == "qsv" || name == "h264_qsv") return llgss::codec::VideoEncoderBackend::kQsv;
-    if (name == "x264" || name == "libx264") return llgss::codec::VideoEncoderBackend::kLibx264;
-    return llgss::codec::VideoEncoderBackend::kAuto;
+ghostdmi::codec::VideoEncoderBackend ParseEncoderBackend(std::string_view name) {
+    if (name == "nvenc" || name == "h264_nvenc") return ghostdmi::codec::VideoEncoderBackend::kNvenc;
+    if (name == "vaapi" || name == "h264_vaapi") return ghostdmi::codec::VideoEncoderBackend::kVaapi;
+    if (name == "amf" || name == "h264_amf") return ghostdmi::codec::VideoEncoderBackend::kAmf;
+    if (name == "qsv" || name == "h264_qsv") return ghostdmi::codec::VideoEncoderBackend::kQsv;
+    if (name == "x264" || name == "libx264") return ghostdmi::codec::VideoEncoderBackend::kLibx264;
+    return ghostdmi::codec::VideoEncoderBackend::kAuto;
 }
 
 void PrintUsage(const char* argv0) {
@@ -171,7 +171,7 @@ void PrintUsage(const char* argv0) {
         << "  --display <id>              Target display output ID/name (Windows DXGI)\n"
         << "  --audio-target <node>       Override PipeWire node or WASAPI render device\n"
         << "  --no-audio                  Disable desktop audio capture (video-only)\n"
-        << "  --web-dir <path>            Static web client directory (default: " LLGSS_DEFAULT_WEB_DIR ")\n"
+        << "  --web-dir <path>            Static web client directory (default: " GHOSTDMI_DEFAULT_WEB_DIR ")\n"
         << "  --bind <ip>                 Bind address (default: 0.0.0.0)\n"
         << "  --http-port <port>          HTTP/WS port (default: 8080, 0 = ephemeral)\n"
         << "  --https-port <port>         HTTPS/WSS port (default: 8443, 0 = ephemeral)\n"
@@ -268,9 +268,9 @@ bool ParseArgs(int argc, char* argv[], DaemonOptions& opts) {
         } else if (arg == "--rtc-port-end") {
             if (!ParsePort(next_value(), opts.network.rtc_port_range_end)) return false;
         } else if (arg == "--profile") {
-            const auto norm = llgss::net::NormalizeProfileOption(next_value());
+            const auto norm = ghostdmi::net::NormalizeProfileOption(next_value());
             if (!norm) {
-                std::cerr << "[llgss] invalid --profile value\n";
+                std::cerr << "[ghostdmi] invalid --profile value\n";
                 return false;
             }
             opts.profile = *norm;
@@ -289,7 +289,7 @@ bool ParseArgs(int argc, char* argv[], DaemonOptions& opts) {
         } else if (arg == "--duration-sec") {
             if (!ParseUint32(next_value(), opts.duration_sec)) return false;
         } else {
-            std::cerr << "[llgss] unknown option: " << arg << '\n';
+            std::cerr << "[ghostdmi] unknown option: " << arg << '\n';
             return false;
         }
     }
@@ -297,13 +297,13 @@ bool ParseArgs(int argc, char* argv[], DaemonOptions& opts) {
     return true;
 }
 
-class ConfiguredVideoEncoder final : public llgss::core::IVideoEncoder {
+class ConfiguredVideoEncoder final : public ghostdmi::core::IVideoEncoder {
 public:
     using DmaBufRejectedCallback = std::function<void(uint64_t modifier, std::string_view reason)>;
     using D3D11RejectedCallback = std::function<void(std::string_view reason)>;
 
-    ConfiguredVideoEncoder(llgss::codec::H264Profile profile,
-                           llgss::codec::VideoEncoderBackend preferred_backend,
+    ConfiguredVideoEncoder(ghostdmi::codec::H264Profile profile,
+                           ghostdmi::codec::VideoEncoderBackend preferred_backend,
                            DmaBufRejectedCallback on_dmabuf_rejected = {},
                            D3D11RejectedCallback on_d3d11_rejected = {})
         : profile_(profile),
@@ -311,10 +311,10 @@ public:
           on_dmabuf_rejected_(std::move(on_dmabuf_rejected)),
           on_d3d11_rejected_(std::move(on_d3d11_rejected)) {}
 
-    void SetProfile(llgss::codec::H264Profile profile) noexcept { profile_ = profile; }
+    void SetProfile(ghostdmi::codec::H264Profile profile) noexcept { profile_ = profile; }
 
     bool Initialize(uint32_t width, uint32_t height, uint32_t fps, uint32_t bitrate_kbps) override {
-        llgss::codec::VideoEncoderConfig cfg;
+        ghostdmi::codec::VideoEncoderConfig cfg;
         cfg.width = width;
         cfg.height = height;
         cfg.fps = fps;
@@ -325,20 +325,20 @@ public:
         cfg.strict_profile_check = true;
         const bool ok = inner_.Initialize(cfg);
         if (ok) {
-            std::cout << "[llgss] video encoder active: " << inner_.active_codec_name()
+            std::cout << "[ghostdmi] video encoder active: " << inner_.active_codec_name()
                       << " profile-level-id=" << inner_.expected_profile_level_id() << '\n';
         } else {
-            std::cerr << "[llgss] video encoder init failed: " << inner_.last_error() << '\n';
+            std::cerr << "[ghostdmi] video encoder init failed: " << inner_.last_error() << '\n';
         }
         return ok;
     }
 
-    bool Encode(const llgss::core::GpuFrame& frame, llgss::core::EncodedPacket& out_pkt) override {
+    bool Encode(const ghostdmi::core::GpuFrame& frame, ghostdmi::core::EncodedPacket& out_pkt) override {
         const bool ok = inner_.Encode(frame, out_pkt);
         if (!ok && inner_.last_dmabuf_rejected() && on_dmabuf_rejected_) {
             uint64_t mod = 0x00ffffffffffffffULL;
-            if (frame.format == llgss::core::PixelFormat::kDmaBuf && frame.native_handle != nullptr) {
-                mod = static_cast<const llgss::codec::DmaBufFrameInfo*>(frame.native_handle)->modifier;
+            if (frame.format == ghostdmi::core::PixelFormat::kDmaBuf && frame.native_handle != nullptr) {
+                mod = static_cast<const ghostdmi::codec::DmaBufFrameInfo*>(frame.native_handle)->modifier;
             }
             on_dmabuf_rejected_(mod, inner_.last_error());
             inner_.ClearDmaBufRejected();
@@ -363,11 +363,11 @@ public:
     }
 
 private:
-    llgss::codec::H264Profile profile_;
-    llgss::codec::VideoEncoderBackend preferred_backend_;
+    ghostdmi::codec::H264Profile profile_;
+    ghostdmi::codec::VideoEncoderBackend preferred_backend_;
     DmaBufRejectedCallback on_dmabuf_rejected_;
     D3D11RejectedCallback on_d3d11_rejected_;
-    llgss::codec::FFmpegVideoEncoder inner_;
+    ghostdmi::codec::FFmpegVideoEncoder inner_;
 };
 
 struct ServerLoopHooks {
@@ -384,25 +384,25 @@ struct ServerLoopHooks {
 
 int RunServerLoop(const DaemonOptions& opts,
                   const char* mode_label,
-                  llgss::core::IVideoCapture& video_capture,
-                  llgss::core::IAudioCapture* audio_capture,
+                  ghostdmi::core::IVideoCapture& video_capture,
+                  ghostdmi::core::IAudioCapture* audio_capture,
                   ConfiguredVideoEncoder& video_encoder,
-                  llgss::codec::OpusAudioEncoder& audio_encoder,
+                  ghostdmi::codec::OpusAudioEncoder& audio_encoder,
                   uint32_t stream_width,
                   uint32_t stream_height,
-                  llgss::core::TelemetryRegistry& telemetry,
+                  ghostdmi::core::TelemetryRegistry& telemetry,
                   std::function<void()> on_before_start = {},
                   std::function<void()> on_after_stop = {},
                   const ServerLoopHooks* hooks = nullptr) {
     const uint32_t min_bitrate_kbps = (opts.bitrate_kbps >= 4000U)
                                           ? 4000U
                                           : std::max<uint32_t>(500U, opts.bitrate_kbps / 2U);
-    llgss::core::BitrateControllerConfig br_cfg;
+    ghostdmi::core::BitrateControllerConfig br_cfg;
     br_cfg.initial_bitrate_kbps = opts.bitrate_kbps;
     br_cfg.min_bitrate_kbps = min_bitrate_kbps;
     br_cfg.max_bitrate_kbps = opts.bitrate_kbps;
     std::mutex bitrate_mutex;
-    llgss::core::BitrateController bitrate_ctrl(br_cfg);
+    ghostdmi::core::BitrateController bitrate_ctrl(br_cfg);
 
     // Never pre-claim zero-copy from the requested mode label: PipelineCoordinator
     // updates zero_copy_active solely from actual encoded frame metadata.
@@ -411,9 +411,9 @@ int RunServerLoop(const DaemonOptions& opts,
     telemetry.SetCurrentBitrateKbps(opts.bitrate_kbps);
     telemetry.SetZeroCopyActive(false);
 
-    llgss::net::SignalingServer* server_ptr = nullptr;
+    ghostdmi::net::SignalingServer* server_ptr = nullptr;
     std::mutex pipeline_mutex;
-    std::unique_ptr<llgss::core::PipelineCoordinator> pipeline;
+    std::unique_ptr<ghostdmi::core::PipelineCoordinator> pipeline;
 
     auto stop_pipeline = [&]() {
         std::lock_guard<std::mutex> lock(pipeline_mutex);
@@ -427,7 +427,7 @@ int RunServerLoop(const DaemonOptions& opts,
             }
             telemetry.ResetRtcpStats();
             telemetry.SetCurrentBitrateKbps(opts.bitrate_kbps);
-            std::cout << "[llgss] pipeline stats: video_cap=" << pstats.video_frames_captured
+            std::cout << "[ghostdmi] pipeline stats: video_cap=" << pstats.video_frames_captured
                       << " video_enc=" << pstats.video_packets_encoded
                       << " video_drop=" << (pstats.video_frames_dropped + pstats.video_packets_dropped)
                       << " audio_cap=" << pstats.audio_frames_captured
@@ -440,7 +440,7 @@ int RunServerLoop(const DaemonOptions& opts,
             if (hooks != nullptr && hooks->on_stream_state) {
                 hooks->on_stream_state(false);
             }
-            std::cout << "[llgss] streaming pipeline stopped\n";
+            std::cout << "[ghostdmi] streaming pipeline stopped\n";
         }
     };
 
@@ -461,11 +461,11 @@ int RunServerLoop(const DaemonOptions& opts,
         if (on_before_start) {
             on_before_start();
         }
-        const auto h264_profile = llgss::net::H264ProfileFromLevelId(profile_level_id)
-                                      .value_or(llgss::codec::H264Profile::kConstrainedBaseline);
+        const auto h264_profile = ghostdmi::net::H264ProfileFromLevelId(profile_level_id)
+                                      .value_or(ghostdmi::codec::H264Profile::kConstrainedBaseline);
         video_encoder.SetProfile(h264_profile);
 
-        llgss::core::PipelineConfig pcfg;
+        ghostdmi::core::PipelineConfig pcfg;
         pcfg.display.id = mode_label;
         pcfg.display.width = stream_width;
         pcfg.display.height = stream_height;
@@ -476,7 +476,7 @@ int RunServerLoop(const DaemonOptions& opts,
         pcfg.video_bitrate_kbps = opts.bitrate_kbps;
         pcfg.audio_bitrate_kbps = 128;
 
-        llgss::core::PipelineDependencies deps;
+        ghostdmi::core::PipelineDependencies deps;
         deps.video_capture = &video_capture;
         deps.video_encoder = &video_encoder;
         deps.telemetry = &telemetry;
@@ -484,20 +484,20 @@ int RunServerLoop(const DaemonOptions& opts,
             deps.audio_capture = audio_capture;
             deps.audio_encoder = &audio_encoder;
         }
-        deps.on_video_packet = [server_ptr](llgss::core::EncodedPacket&& pkt) {
+        deps.on_video_packet = [server_ptr](ghostdmi::core::EncodedPacket&& pkt) {
             if (server_ptr != nullptr) {
                 (void)server_ptr->SendVideoPacket(pkt);
             }
         };
-        deps.on_audio_packet = [server_ptr](llgss::core::EncodedAudioPacket&& pkt) {
+        deps.on_audio_packet = [server_ptr](ghostdmi::core::EncodedAudioPacket&& pkt) {
             if (server_ptr != nullptr) {
                 (void)server_ptr->SendAudioPacket(pkt);
             }
         };
 
-        pipeline = std::make_unique<llgss::core::PipelineCoordinator>(pcfg, std::move(deps));
+        pipeline = std::make_unique<ghostdmi::core::PipelineCoordinator>(pcfg, std::move(deps));
         if (!pipeline->Start()) {
-            std::cerr << "[llgss] failed to start PipelineCoordinator\n";
+            std::cerr << "[ghostdmi] failed to start PipelineCoordinator\n";
             pipeline.reset();
             return;
         }
@@ -507,13 +507,13 @@ int RunServerLoop(const DaemonOptions& opts,
         if (hooks != nullptr && hooks->on_stream_state) {
             hooks->on_stream_state(true);
         }
-        std::cout << "[llgss] peer connected (H.264 PT=" << payload_type
+        std::cout << "[ghostdmi] peer connected (H.264 PT=" << payload_type
                   << " profile-level-id=" << profile_level_id << "), streaming "
                   << stream_width << 'x' << stream_height << '@' << opts.fps
                   << " audio=" << (audio_capture != nullptr ? "on" : "off") << '\n';
     };
 
-    llgss::net::SignalingServerConfig srv_cfg;
+    ghostdmi::net::SignalingServerConfig srv_cfg;
     srv_cfg.network = opts.network;
     srv_cfg.web_dir = opts.web_dir;
     srv_cfg.bind_address = opts.bind_address;
@@ -527,7 +527,7 @@ int RunServerLoop(const DaemonOptions& opts,
     srv_cfg.allow_takeover = opts.allow_takeover;
     srv_cfg.telemetry = &telemetry;
 
-    llgss::net::SignalingServerCallbacks srv_cbs;
+    ghostdmi::net::SignalingServerCallbacks srv_cbs;
     srv_cbs.on_session_connected = start_pipeline_for_profile;
     srv_cbs.on_session_disconnected = stop_pipeline;
     srv_cbs.on_keyframe_requested = [&]() {
@@ -540,7 +540,7 @@ int RunServerLoop(const DaemonOptions& opts,
         std::optional<uint32_t> next_kbps;
         {
             std::lock_guard<std::mutex> lock(bitrate_mutex);
-            next_kbps = bitrate_ctrl.Update(rtt_ms, loss_pct, llgss::core::NowUs());
+            next_kbps = bitrate_ctrl.Update(rtt_ms, loss_pct, ghostdmi::core::NowUs());
         }
         if (next_kbps.has_value()) {
             std::lock_guard<std::mutex> lock(pipeline_mutex);
@@ -550,10 +550,10 @@ int RunServerLoop(const DaemonOptions& opts,
         }
     };
 
-    llgss::net::SignalingServer server(srv_cfg, std::move(srv_cbs));
+    ghostdmi::net::SignalingServer server(srv_cfg, std::move(srv_cbs));
     server_ptr = &server;
     if (!server.Start()) {
-        std::cerr << "[llgss] failed to start signaling server: " << server.last_error() << '\n';
+        std::cerr << "[ghostdmi] failed to start signaling server: " << server.last_error() << '\n';
         return 1;
     }
 
@@ -569,7 +569,7 @@ int RunServerLoop(const DaemonOptions& opts,
     const uint16_t http_port = server.bound_http_port();
     const uint16_t https_port = server.bound_https_port();
 
-    std::cout << "[llgss] daemon listening (" << mode_label << ")\n";
+    std::cout << "[ghostdmi] daemon listening (" << mode_label << ")\n";
     if (opts.enable_http && opts.network.http_port != 0U && http_port != opts.network.http_port) {
         std::cout << "  Note: HTTP port " << opts.network.http_port
                   << " was busy; bound to port " << http_port << " instead.\n";
@@ -653,14 +653,14 @@ int RunServerLoop(const DaemonOptions& opts,
     if (hooks != nullptr && hooks->on_register_keyframe) {
         hooks->on_register_keyframe({});
     }
-    std::cout << "[llgss] shutting down...\n";
+    std::cout << "[ghostdmi] shutting down...\n";
     server.Stop();
     stop_pipeline();
     return 0;
 }
 
-llgss::net::ControlStreamConfig ToControlConfig(const DaemonOptions& opts) {
-    llgss::net::ControlStreamConfig cfg;
+ghostdmi::net::ControlStreamConfig ToControlConfig(const DaemonOptions& opts) {
+    ghostdmi::net::ControlStreamConfig cfg;
     cfg.synthetic = opts.synthetic;
     cfg.enable_http = opts.enable_http;
     cfg.enable_tls = opts.enable_tls;
@@ -690,7 +690,7 @@ llgss::net::ControlStreamConfig ToControlConfig(const DaemonOptions& opts) {
 }
 
 DaemonOptions FromControlConfig(const DaemonOptions& base,
-                                const llgss::net::ControlStreamConfig& cfg) {
+                                const ghostdmi::net::ControlStreamConfig& cfg) {
     DaemonOptions opts = base;
     opts.synthetic = cfg.synthetic;
     opts.enable_http = cfg.enable_http;
@@ -737,22 +737,22 @@ void OpenUrlInDefaultBrowser(const std::string& url) {
 }
 
 int RunOneStreamSession(const DaemonOptions& opts,
-                        llgss::core::TelemetryRegistry& telemetry,
+                        ghostdmi::core::TelemetryRegistry& telemetry,
                         const ServerLoopHooks* hooks,
                         std::string& error_out,
                         std::string& mode_out) {
     error_out.clear();
     if (opts.synthetic) {
-#if !LLGSS_ENABLE_SYNTHETIC_MODE
+#if !GHOSTDMI_ENABLE_SYNTHETIC_MODE
         error_out = "This binary was built with synthetic mode disabled.";
         return 1;
 #else
         mode_out = "synthetic";
-        llgss::fakes::SyntheticVideoCapture video_capture(/*realtime_pacing=*/true);
-        llgss::fakes::SyntheticAudioCapture audio_capture(/*realtime_pacing=*/true);
-        ConfiguredVideoEncoder video_encoder(llgss::codec::H264Profile::kHigh,
+        ghostdmi::fakes::SyntheticVideoCapture video_capture(/*realtime_pacing=*/true);
+        ghostdmi::fakes::SyntheticAudioCapture audio_capture(/*realtime_pacing=*/true);
+        ConfiguredVideoEncoder video_encoder(ghostdmi::codec::H264Profile::kHigh,
                                              ParseEncoderBackend(opts.encoder));
-        llgss::codec::OpusAudioEncoder audio_encoder;
+        ghostdmi::codec::OpusAudioEncoder audio_encoder;
         const int rc = RunServerLoop(opts,
                                      "synthetic",
                                      video_capture,
@@ -772,8 +772,8 @@ int RunOneStreamSession(const DaemonOptions& opts,
 #endif
     }
 
-#if defined(__linux__) && LLGSS_HAS_LINUX_CAPTURE
-    using namespace llgss::platform::linux_cap;
+#if defined(__linux__) && GHOSTDMI_HAS_LINUX_CAPTURE
+    using namespace ghostdmi::platform::linux_cap;
 
     PortalSessionOptions portal_opts;
     portal_opts.target.width = opts.width;
@@ -784,11 +784,11 @@ int RunOneStreamSession(const DaemonOptions& opts,
 
     XdgPortalSession portal;
     PortalStreamInfo stream_info;
-    std::cout << "[llgss] requesting XDG ScreenCast portal session...\n";
+    std::cout << "[ghostdmi] requesting XDG ScreenCast portal session...\n";
     if (!portal.Open(portal_opts, stream_info)) {
         error_out = "ScreenCast portal failed: " + portal.last_error() +
                     ". Approve the Wayland screen-share dialog or switch to Synthetic Test Pattern.";
-        std::cerr << "[llgss] portal session failed: " << portal.last_error() << '\n';
+        std::cerr << "[ghostdmi] portal session failed: " << portal.last_error() << '\n';
         return 1;
     }
 
@@ -810,16 +810,16 @@ int RunOneStreamSession(const DaemonOptions& opts,
     PipeWireAudioCapture audio_capture(pw_audio_opts);
 
     ConfiguredVideoEncoder video_encoder(
-        llgss::codec::H264Profile::kHigh,
+        ghostdmi::codec::H264Profile::kHigh,
         ParseEncoderBackend(opts.encoder),
         [&video_capture, &telemetry](uint64_t mod, std::string_view reason) {
-            std::cerr << "[llgss] encoder rejected DMA-BUF (mod=0x" << std::hex << mod << std::dec
+            std::cerr << "[ghostdmi] encoder rejected DMA-BUF (mod=0x" << std::hex << mod << std::dec
                       << "): " << reason << " -> falling back to SHM/NV12\n";
             telemetry.SetZeroCopyActive(false);
             telemetry.SetCaptureMode("linux-pipewire-shm");
             (void)video_capture.NotifyDmaBufEncoderFailure(mod, reason);
         });
-    llgss::codec::OpusAudioEncoder audio_encoder;
+    ghostdmi::codec::OpusAudioEncoder audio_encoder;
 
     const int rc = RunServerLoop(
         opts,
@@ -839,7 +839,7 @@ int RunOneStreamSession(const DaemonOptions& opts,
         },
         [&]() {
             const auto vstats = video_capture.Stats();
-            std::cout << "[llgss] capture stats: mode="
+            std::cout << "[ghostdmi] capture stats: mode="
                       << CaptureMemoryModeName(vstats.active_mode)
                       << " reason=" << FallbackReasonName(vstats.fallback_reason)
                       << " zero_copy_frames=" << vstats.zero_copy_frames
@@ -853,8 +853,8 @@ int RunOneStreamSession(const DaemonOptions& opts,
         error_out = "Could not start viewer server (check HTTP/HTTPS and UDP port settings).";
     }
     return rc;
-#elif defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
-    using namespace llgss::platform::win_cap;
+#elif defined(_WIN32) && GHOSTDMI_HAS_WINDOWS_CAPTURE
+    using namespace ghostdmi::platform::win_cap;
 
     DxgiVideoCaptureOptions dxgi_opts;
     dxgi_opts.display_id = opts.display_id;
@@ -867,19 +867,19 @@ int RunOneStreamSession(const DaemonOptions& opts,
 
     std::atomic<bool> d3d11_fallback_done{false};
     ConfiguredVideoEncoder video_encoder(
-        llgss::codec::H264Profile::kHigh,
+        ghostdmi::codec::H264Profile::kHigh,
         ParseEncoderBackend(opts.encoder),
         {},
         [&video_capture, &telemetry, &d3d11_fallback_done](std::string_view reason) {
             if (!d3d11_fallback_done.exchange(true, std::memory_order_acq_rel)) {
-                std::cerr << "[llgss] encoder rejected D3D11 zero-copy frame: " << reason
+                std::cerr << "[ghostdmi] encoder rejected D3D11 zero-copy frame: " << reason
                           << " -> falling back to CPU NV12 staging\n";
             }
             telemetry.SetZeroCopyActive(false);
             telemetry.SetCaptureMode("windows-dxgi-cpu");
             video_capture.SetCpuFallback(true);
         });
-    llgss::codec::OpusAudioEncoder audio_encoder;
+    ghostdmi::codec::OpusAudioEncoder audio_encoder;
 
     mode_out = opts.force_shm ? "windows-dxgi-cpu" : "windows-dxgi-d3d11";
     const int rc = RunServerLoop(
@@ -895,7 +895,7 @@ int RunOneStreamSession(const DaemonOptions& opts,
         {},
         [&]() {
             const auto vstats = video_capture.Stats();
-            std::cout << "[llgss] capture stats: display=" << vstats.active_display_id
+            std::cout << "[ghostdmi] capture stats: display=" << vstats.active_display_id
                       << " mode=" << (vstats.cpu_fallback_active ? "cpu-staging" : "d3d11-zero-copy")
                       << " zero_copy_frames=" << vstats.zero_copy_frames
                       << " cpu_fallback_frames=" << vstats.cpu_fallback_frames
@@ -928,7 +928,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
     struct UiState {
         std::mutex mu;
         DaemonOptions base_opts;
-        llgss::net::ControlStreamConfig config{};
+        ghostdmi::net::ControlStreamConfig config{};
         std::string state = "stopped";
         std::string last_error;
         std::string mode_label;
@@ -941,7 +941,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         bool firewall_managed_active = false;
         std::string firewall_last_error;
         std::filesystem::path firewall_script_path;
-        llgss::core::TelemetryRegistry telemetry;
+        ghostdmi::core::TelemetryRegistry telemetry;
         std::atomic<bool> session_stop{false};
         std::thread session_thread;
         std::mutex kf_mu;
@@ -951,17 +951,17 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
     UiState ui;
     ui.base_opts = initial_opts;
     ui.config = ToControlConfig(initial_opts);
-#if defined(__linux__) && LLGSS_HAS_LINUX_CAPTURE
-    ui.firewall_script_path = llgss::platform::linux_cap::ResolveFirewallScriptPath(argv0);
+#if defined(__linux__) && GHOSTDMI_HAS_LINUX_CAPTURE
+    ui.firewall_script_path = ghostdmi::platform::linux_cap::ResolveFirewallScriptPath(argv0);
 #else
     (void)argv0;
 #endif
-#if !LLGSS_HAS_LINUX_CAPTURE && !LLGSS_HAS_WINDOWS_CAPTURE
+#if !GHOSTDMI_HAS_LINUX_CAPTURE && !GHOSTDMI_HAS_WINDOWS_CAPTURE
     ui.config.synthetic = true;
 #endif
 
     auto close_firewall_if_managed = [&]() {
-#if defined(__linux__) && LLGSS_HAS_LINUX_CAPTURE
+#if defined(__linux__) && GHOSTDMI_HAS_LINUX_CAPTURE
         std::filesystem::path script_path;
         {
             std::lock_guard<std::mutex> lock(ui.mu);
@@ -970,7 +970,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
             }
             script_path = ui.firewall_script_path;
         }
-        const auto res = llgss::platform::linux_cap::RunFirewallHelper(
+        const auto res = ghostdmi::platform::linux_cap::RunFirewallHelper(
             script_path, "down", 0, 0, 0, 0, false);
         std::lock_guard<std::mutex> lock(ui.mu);
         if (res.ok) {
@@ -979,7 +979,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         } else {
             ui.firewall_last_error = res.message;
         }
-#elif defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
+#elif defined(_WIN32) && GHOSTDMI_HAS_WINDOWS_CAPTURE
         {
             std::lock_guard<std::mutex> lock(ui.mu);
             if (!ui.firewall_managed_active) {
@@ -1002,14 +1002,14 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
                                     uint16_t http_p,
                                     uint16_t https_p,
                                     uint16_t udp_b,
-                                    uint16_t udp_e) -> llgss::net::ControlActionResult {
-#if defined(__linux__) && LLGSS_HAS_LINUX_CAPTURE
+                                    uint16_t udp_e) -> ghostdmi::net::ControlActionResult {
+#if defined(__linux__) && GHOSTDMI_HAS_LINUX_CAPTURE
         std::filesystem::path script_path;
         {
             std::lock_guard<std::mutex> lock(ui.mu);
             script_path = ui.firewall_script_path;
         }
-        const auto res = llgss::platform::linux_cap::RunFirewallHelper(
+        const auto res = ghostdmi::platform::linux_cap::RunFirewallHelper(
             script_path, "up", http_p, https_p, udp_b, udp_e, allow_non_rfc1918);
         std::lock_guard<std::mutex> lock(ui.mu);
         if (res.ok) {
@@ -1019,7 +1019,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         }
         ui.firewall_last_error = res.message;
         return {false, res.cancelled ? 403 : 400, "firewall", res.message};
-#elif defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
+#elif defined(_WIN32) && GHOSTDMI_HAS_WINDOWS_CAPTURE
         (void)allow_non_rfc1918;
         std::string msg;
         const bool ok = RunWindowsFirewallAction(true, http_p, https_p, udp_b, udp_e, msg);
@@ -1056,7 +1056,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         }
     };
 
-    auto start_session = [&](const llgss::net::ControlStreamConfig& cfg) -> llgss::net::ControlActionResult {
+    auto start_session = [&](const ghostdmi::net::ControlStreamConfig& cfg) -> ghostdmi::net::ControlActionResult {
         join_finished_session();
         std::lock_guard<std::mutex> lock(ui.mu);
         if (ui.session_thread.joinable() ||
@@ -1144,7 +1144,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         return {true, 202, "", "Starting stream."};
     };
 
-    auto stop_session = [&]() -> llgss::net::ControlActionResult {
+    auto stop_session = [&]() -> ghostdmi::net::ControlActionResult {
         std::thread to_join;
         {
             std::lock_guard<std::mutex> lock(ui.mu);
@@ -1167,15 +1167,15 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         return {true, 200, "", "Streaming stopped."};
     };
 
-    llgss::net::ControlServerConfig ctrl_cfg;
+    ghostdmi::net::ControlServerConfig ctrl_cfg;
     ctrl_cfg.port = initial_opts.ui_port;
     ctrl_cfg.allow_port_fallback = true;
     ctrl_cfg.web_dir = initial_opts.web_dir;
 
-    llgss::net::ControlServerCallbacks ctrl_cbs;
-    ctrl_cbs.get_status = [&]() -> llgss::net::ControlStatusSnapshot {
+    ghostdmi::net::ControlServerCallbacks ctrl_cbs;
+    ctrl_cbs.get_status = [&]() -> ghostdmi::net::ControlStatusSnapshot {
         std::lock_guard<std::mutex> lock(ui.mu);
-        llgss::net::ControlStatusSnapshot snap;
+        ghostdmi::net::ControlStatusSnapshot snap;
         snap.state = ui.state;
         snap.last_error = ui.last_error;
         snap.mode_label = ui.mode_label;
@@ -1186,34 +1186,34 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         snap.bound_http_port = ui.bound_http_port;
         snap.bound_https_port = ui.bound_https_port;
         snap.config = ui.config;
-        snap.features.synthetic_mode = (LLGSS_ENABLE_SYNTHETIC_MODE != 0);
-        snap.features.linux_capture = (LLGSS_HAS_LINUX_CAPTURE != 0);
-        snap.features.windows_capture = (LLGSS_HAS_WINDOWS_CAPTURE != 0);
-#if defined(__linux__) && LLGSS_HAS_LINUX_CAPTURE
+        snap.features.synthetic_mode = (GHOSTDMI_ENABLE_SYNTHETIC_MODE != 0);
+        snap.features.linux_capture = (GHOSTDMI_HAS_LINUX_CAPTURE != 0);
+        snap.features.windows_capture = (GHOSTDMI_HAS_WINDOWS_CAPTURE != 0);
+#if defined(__linux__) && GHOSTDMI_HAS_LINUX_CAPTURE
         snap.platform = "linux";
         const std::filesystem::path tp = ui.config.portal_token_path.empty()
-                                             ? llgss::platform::linux_cap::ResolveDefaultPortalTokenPath()
+                                             ? ghostdmi::platform::linux_cap::ResolveDefaultPortalTokenPath()
                                              : std::filesystem::path(ui.config.portal_token_path);
         snap.portal_token_path = tp.string();
         std::error_code ec;
         snap.portal_token_exists = !tp.empty() && std::filesystem::is_regular_file(tp, ec) && !ec;
-#elif defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
+#elif defined(_WIN32) && GHOSTDMI_HAS_WINDOWS_CAPTURE
         snap.platform = "windows";
 #else
         snap.platform = "other";
 #endif
-        snap.telemetry_json = llgss::core::SerializeTelemetryJson(ui.telemetry.Snapshot());
+        snap.telemetry_json = ghostdmi::core::SerializeTelemetryJson(ui.telemetry.Snapshot());
         return snap;
     };
 
-    ctrl_cbs.get_displays = [&]() -> llgss::net::ControlDisplaysResponse {
-        llgss::net::ControlDisplaysResponse resp;
-#if defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
+    ctrl_cbs.get_displays = [&]() -> ghostdmi::net::ControlDisplaysResponse {
+        ghostdmi::net::ControlDisplaysResponse resp;
+#if defined(_WIN32) && GHOSTDMI_HAS_WINDOWS_CAPTURE
         resp.platform = "windows";
         resp.mode = "dxgi";
-        const auto list = llgss::platform::win_cap::EnumerateDxgiDisplays();
+        const auto list = ghostdmi::platform::win_cap::EnumerateDxgiDisplays();
         for (const auto& d : list) {
-            resp.displays.push_back(llgss::net::ControlDisplayItem{
+            resp.displays.push_back(ghostdmi::net::ControlDisplayItem{
                 .id = d.id,
                 .friendly_name = d.friendly_name,
                 .width = d.width,
@@ -1227,7 +1227,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         if (resp.displays.empty()) {
             resp.note = "No active DXGI monitors detected.";
         }
-#elif defined(__linux__) && LLGSS_HAS_LINUX_CAPTURE
+#elif defined(__linux__) && GHOSTDMI_HAS_LINUX_CAPTURE
         resp.platform = "linux";
         resp.mode = "portal";
         std::string override_path;
@@ -1236,7 +1236,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
             override_path = ui.config.portal_token_path;
         }
         const std::filesystem::path tp = override_path.empty()
-                                             ? llgss::platform::linux_cap::ResolveDefaultPortalTokenPath()
+                                             ? ghostdmi::platform::linux_cap::ResolveDefaultPortalTokenPath()
                                              : std::filesystem::path(override_path);
         resp.portal_token_path = tp.string();
         std::error_code ec;
@@ -1251,12 +1251,12 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
 
     ctrl_cbs.on_start = start_session;
     ctrl_cbs.on_stop = stop_session;
-    ctrl_cbs.on_save_config = [&](const llgss::net::ControlStreamConfig& cfg) {
+    ctrl_cbs.on_save_config = [&](const ghostdmi::net::ControlStreamConfig& cfg) {
         std::lock_guard<std::mutex> lock(ui.mu);
         ui.config = cfg;
-        return llgss::net::ControlActionResult{true, 200, "", "Settings saved."};
+        return ghostdmi::net::ControlActionResult{true, 200, "", "Settings saved."};
     };
-    ctrl_cbs.on_keyframe = [&]() -> llgss::net::ControlActionResult {
+    ctrl_cbs.on_keyframe = [&]() -> ghostdmi::net::ControlActionResult {
         std::function<void()> fn;
         {
             std::lock_guard<std::mutex> lock(ui.kf_mu);
@@ -1268,8 +1268,8 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         fn();
         return {true, 200, "", "Keyframe requested."};
     };
-    ctrl_cbs.on_reset_portal_token = [&](const std::string& override_path) -> llgss::net::ControlActionResult {
-#if defined(__linux__) && LLGSS_HAS_LINUX_CAPTURE
+    ctrl_cbs.on_reset_portal_token = [&](const std::string& override_path) -> ghostdmi::net::ControlActionResult {
+#if defined(__linux__) && GHOSTDMI_HAS_LINUX_CAPTURE
         std::string cfg_path;
         {
             std::lock_guard<std::mutex> lock(ui.mu);
@@ -1279,7 +1279,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
                                              ? std::filesystem::path(override_path)
                                              : (!cfg_path.empty()
                                                     ? std::filesystem::path(cfg_path)
-                                                    : llgss::platform::linux_cap::ResolveDefaultPortalTokenPath());
+                                                    : ghostdmi::platform::linux_cap::ResolveDefaultPortalTokenPath());
         if (tp.empty()) {
             return {false, 400, "", "Could not resolve portal token path (HOME/XDG_STATE_HOME unset)."};
         }
@@ -1295,9 +1295,9 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
 #endif
     };
 
-    ctrl_cbs.get_firewall = [&]() -> llgss::net::ControlFirewallStatus {
-        llgss::net::ControlFirewallStatus fw;
-        llgss::net::ControlStreamConfig cfg_copy;
+    ctrl_cbs.get_firewall = [&]() -> ghostdmi::net::ControlFirewallStatus {
+        ghostdmi::net::ControlFirewallStatus fw;
+        ghostdmi::net::ControlStreamConfig cfg_copy;
         uint16_t hp = 0;
         uint16_t hsp = 0;
         std::filesystem::path sp;
@@ -1310,41 +1310,41 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
             fw.last_error = ui.firewall_last_error;
             sp = ui.firewall_script_path;
         }
-#if defined(__linux__) && LLGSS_HAS_LINUX_CAPTURE
+#if defined(__linux__) && GHOSTDMI_HAS_LINUX_CAPTURE
         fw.platform = "linux";
-        fw.backend = llgss::platform::linux_cap::IsUfwAvailable() ? "ufw" : "none";
-        fw.pkexec_available = llgss::platform::linux_cap::CanRunPrivilegedFirewallHelper();
+        fw.backend = ghostdmi::platform::linux_cap::IsUfwAvailable() ? "ufw" : "none";
+        fw.pkexec_available = ghostdmi::platform::linux_cap::CanRunPrivilegedFirewallHelper();
         fw.available = (fw.backend == "ufw") && !sp.empty();
-        const auto subnets = llgss::platform::linux_cap::DetectLocalIpv4Subnets();
+        const auto subnets = ghostdmi::platform::linux_cap::DetectLocalIpv4Subnets();
         for (const auto& s : subnets) {
             if (!s.is_rfc1918 && s.allowed_with_opt_in) {
                 fw.needs_allow_non_lan = true;
             }
-            fw.subnets.push_back(llgss::net::ControlFirewallSubnet{
+            fw.subnets.push_back(ghostdmi::net::ControlFirewallSubnet{
                 .cidr = s.cidr,
                 .iface = s.iface,
                 .is_rfc1918 = s.is_rfc1918,
                 .allowed_with_opt_in = s.allowed_with_opt_in,
             });
         }
-        fw.manual_open_cmd = llgss::platform::linux_cap::BuildManualFirewallCommand(
+        fw.manual_open_cmd = ghostdmi::platform::linux_cap::BuildManualFirewallCommand(
             sp, "up", hp, hsp, cfg_copy.rtc_port_begin, cfg_copy.rtc_port_end, !cfg_copy.lan_only);
-        fw.manual_close_cmd = llgss::platform::linux_cap::BuildManualFirewallCommand(
+        fw.manual_close_cmd = ghostdmi::platform::linux_cap::BuildManualFirewallCommand(
             sp, "down", 0, 0, 0, 0, false);
-#elif defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
+#elif defined(_WIN32) && GHOSTDMI_HAS_WINDOWS_CAPTURE
         fw.platform = "windows";
         fw.backend = "windows-uac";
         fw.available = true;
         fw.pkexec_available = true;
         fw.manual_open_cmd =
-            "New-NetFirewallRule -DisplayName \"LLGSS Signaling (TCP LAN)\" -Direction Inbound -Action Allow -Protocol TCP -LocalPort " +
+            "New-NetFirewallRule -DisplayName \"GHostDMI Signaling (TCP LAN)\" -Direction Inbound -Action Allow -Protocol TCP -LocalPort " +
             std::to_string(hp) + "," + std::to_string(hsp) +
             " -RemoteAddress LocalSubnet -Profile Private; "
-            "New-NetFirewallRule -DisplayName \"LLGSS WebRTC Media (UDP LAN)\" -Direction Inbound -Action Allow -Protocol UDP -LocalPort " +
+            "New-NetFirewallRule -DisplayName \"GHostDMI WebRTC Media (UDP LAN)\" -Direction Inbound -Action Allow -Protocol UDP -LocalPort " +
             std::to_string(cfg_copy.rtc_port_begin) + "-" + std::to_string(cfg_copy.rtc_port_end) +
             " -RemoteAddress LocalSubnet -Profile Private";
         fw.manual_close_cmd =
-            "Remove-NetFirewallRule -DisplayName \"LLGSS Signaling (TCP LAN)\",\"LLGSS WebRTC Media (UDP LAN)\"";
+            "Remove-NetFirewallRule -DisplayName \"GHostDMI Signaling (TCP LAN)\",\"GHostDMI WebRTC Media (UDP LAN)\"";
 #else
         fw.platform = "other";
         fw.backend = "none";
@@ -1352,7 +1352,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         return fw;
     };
 
-    ctrl_cbs.on_firewall_open = [&](bool allow_non_rfc1918) -> llgss::net::ControlActionResult {
+    ctrl_cbs.on_firewall_open = [&](bool allow_non_rfc1918) -> ghostdmi::net::ControlActionResult {
         uint16_t hp = 0;
         uint16_t hsp = 0;
         uint16_t udp_b = 50000;
@@ -1371,14 +1371,14 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         return open_firewall_helper(effective_allow, hp, hsp, udp_b, udp_e);
     };
 
-    ctrl_cbs.on_firewall_close = [&]() -> llgss::net::ControlActionResult {
-#if defined(__linux__) && LLGSS_HAS_LINUX_CAPTURE
+    ctrl_cbs.on_firewall_close = [&]() -> ghostdmi::net::ControlActionResult {
+#if defined(__linux__) && GHOSTDMI_HAS_LINUX_CAPTURE
         std::filesystem::path sp;
         {
             std::lock_guard<std::mutex> lock(ui.mu);
             sp = ui.firewall_script_path;
         }
-        const auto res = llgss::platform::linux_cap::RunFirewallHelper(sp, "down", 0, 0, 0, 0, false);
+        const auto res = ghostdmi::platform::linux_cap::RunFirewallHelper(sp, "down", 0, 0, 0, 0, false);
         std::lock_guard<std::mutex> lock(ui.mu);
         if (res.ok) {
             ui.firewall_managed_active = false;
@@ -1387,7 +1387,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         }
         ui.firewall_last_error = res.message;
         return {false, res.cancelled ? 403 : 400, "firewall", res.message};
-#elif defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
+#elif defined(_WIN32) && GHOSTDMI_HAS_WINDOWS_CAPTURE
         std::string msg;
         const bool ok = RunWindowsFirewallAction(false, 0, 0, 0, 0, msg);
         std::lock_guard<std::mutex> lock(ui.mu);
@@ -1403,14 +1403,14 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
 #endif
     };
 
-    llgss::net::ControlServer ctrl_server(ctrl_cfg, std::move(ctrl_cbs));
+    ghostdmi::net::ControlServer ctrl_server(ctrl_cfg, std::move(ctrl_cbs));
     if (!ctrl_server.Start()) {
-        std::cerr << "[llgss] failed to start Host Control UI: " << ctrl_server.last_error() << '\n';
+        std::cerr << "[ghostdmi] failed to start Host Control UI: " << ctrl_server.last_error() << '\n';
         return 1;
     }
 
     const std::string ui_url = ctrl_server.url();
-    std::cout << "[llgss] Host Control UI listening (loopback only):\n"
+    std::cout << "[ghostdmi] Host Control UI listening (loopback only):\n"
               << "    " << ui_url << '\n'
               << "  Web dir: " << initial_opts.web_dir.string() << '\n';
     std::cout.flush();
@@ -1427,7 +1427,7 @@ int RunControlUiMode(const DaemonOptions& initial_opts, const char* argv0) {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 
-    std::cout << "[llgss] shutting down Host Control UI...\n";
+    std::cout << "[ghostdmi] shutting down Host Control UI...\n";
     (void)stop_session();
     ctrl_server.Stop();
     return 0;
@@ -1444,18 +1444,18 @@ bool RunWindowsFirewallAction(bool open,
     std::wstring script;
     if (open) {
         script = L"/C "
-                 L"netsh advfirewall firewall delete rule name=\"LLGSS Signaling (TCP LAN)\" >nul 2>&1 & "
-                 L"netsh advfirewall firewall delete rule name=\"LLGSS WebRTC Media (UDP LAN)\" >nul 2>&1 & "
-                 L"netsh advfirewall firewall add rule name=\"LLGSS Signaling (TCP LAN)\" dir=in action=allow protocol=TCP localport=" +
+                 L"netsh advfirewall firewall delete rule name=\"GHostDMI Signaling (TCP LAN)\" >nul 2>&1 & "
+                 L"netsh advfirewall firewall delete rule name=\"GHostDMI WebRTC Media (UDP LAN)\" >nul 2>&1 & "
+                 L"netsh advfirewall firewall add rule name=\"GHostDMI Signaling (TCP LAN)\" dir=in action=allow protocol=TCP localport=" +
                  std::to_wstring(http_p) + L"," + std::to_wstring(https_p) +
                  L" remoteip=LocalSubnet profile=private & "
-                 L"netsh advfirewall firewall add rule name=\"LLGSS WebRTC Media (UDP LAN)\" dir=in action=allow protocol=UDP localport=" +
+                 L"netsh advfirewall firewall add rule name=\"GHostDMI WebRTC Media (UDP LAN)\" dir=in action=allow protocol=UDP localport=" +
                  std::to_wstring(udp_b) + L"-" + std::to_wstring(udp_e) +
                  L" remoteip=LocalSubnet profile=private";
     } else {
         script = L"/C "
-                 L"netsh advfirewall firewall delete rule name=\"LLGSS Signaling (TCP LAN)\" & "
-                 L"netsh advfirewall firewall delete rule name=\"LLGSS WebRTC Media (UDP LAN)\"";
+                 L"netsh advfirewall firewall delete rule name=\"GHostDMI Signaling (TCP LAN)\" & "
+                 L"netsh advfirewall firewall delete rule name=\"GHostDMI WebRTC Media (UDP LAN)\"";
     }
     SHELLEXECUTEINFOW sei{};
     sei.cbSize = sizeof(sei);
@@ -1481,7 +1481,7 @@ bool RunWindowsFirewallAction(bool open,
         message_out = "Windows Firewall command failed (code " + std::to_string(exit_code) + ").";
         return false;
     }
-    message_out = open ? "Windows Firewall LAN rules opened." : "Windows Firewall LLGSS rules removed.";
+    message_out = open ? "Windows Firewall LAN rules opened." : "Windows Firewall GHostDMI rules removed.";
     return true;
 }
 #endif
@@ -1491,7 +1491,7 @@ bool RunWindowsFirewallAction(bool open,
 int main(int argc, char* argv[]) {
     DaemonOptions opts;
     opts.web_dir = ResolveDefaultWebDir(argc > 0 ? argv[0] : nullptr);
-    // Double-clicking llgss.exe / launching from Start Menu with no arguments opens the Host Control UI.
+    // Double-clicking ghostdmi.exe / launching from Start Menu with no arguments opens the Host Control UI.
     if (argc <= 1) {
         opts.ui_mode = true;
     }
@@ -1513,16 +1513,16 @@ int main(int argc, char* argv[]) {
     }
 
     if (opts.synthetic) {
-#if !LLGSS_ENABLE_SYNTHETIC_MODE
-        std::cerr << "[llgss] binary built with LLGSS_ENABLE_SYNTHETIC_MODE=OFF\n";
+#if !GHOSTDMI_ENABLE_SYNTHETIC_MODE
+        std::cerr << "[ghostdmi] binary built with GHOSTDMI_ENABLE_SYNTHETIC_MODE=OFF\n";
         return 1;
 #else
-        llgss::core::TelemetryRegistry telemetry;
-        llgss::fakes::SyntheticVideoCapture video_capture(/*realtime_pacing=*/true);
-        llgss::fakes::SyntheticAudioCapture audio_capture(/*realtime_pacing=*/true);
-        ConfiguredVideoEncoder video_encoder(llgss::codec::H264Profile::kHigh,
+        ghostdmi::core::TelemetryRegistry telemetry;
+        ghostdmi::fakes::SyntheticVideoCapture video_capture(/*realtime_pacing=*/true);
+        ghostdmi::fakes::SyntheticAudioCapture audio_capture(/*realtime_pacing=*/true);
+        ConfiguredVideoEncoder video_encoder(ghostdmi::codec::H264Profile::kHigh,
                                              ParseEncoderBackend(opts.encoder));
-        llgss::codec::OpusAudioEncoder audio_encoder;
+        ghostdmi::codec::OpusAudioEncoder audio_encoder;
         return RunServerLoop(opts,
                              "synthetic",
                              video_capture,
@@ -1535,8 +1535,8 @@ int main(int argc, char* argv[]) {
 #endif
     }
 
-#if defined(__linux__) && LLGSS_HAS_LINUX_CAPTURE
-    using namespace llgss::platform::linux_cap;
+#if defined(__linux__) && GHOSTDMI_HAS_LINUX_CAPTURE
+    using namespace ghostdmi::platform::linux_cap;
 
     PortalSessionOptions portal_opts;
     portal_opts.target.width = opts.width;
@@ -1547,9 +1547,9 @@ int main(int argc, char* argv[]) {
 
     XdgPortalSession portal;
     PortalStreamInfo stream_info;
-    std::cout << "[llgss] requesting XDG ScreenCast portal session...\n";
+    std::cout << "[ghostdmi] requesting XDG ScreenCast portal session...\n";
     if (!portal.Open(portal_opts, stream_info)) {
-        std::cerr << "[llgss] portal session failed: " << portal.last_error() << '\n';
+        std::cerr << "[ghostdmi] portal session failed: " << portal.last_error() << '\n';
         return 1;
     }
 
@@ -1560,7 +1560,7 @@ int main(int argc, char* argv[]) {
                                   ? stream_info.height
                                   : opts.height;
 
-    std::cout << "[llgss] portal ready: node_id=" << stream_info.node_id
+    std::cout << "[ghostdmi] portal ready: node_id=" << stream_info.node_id
               << " size=" << stream_w << 'x' << stream_h
               << " restored=" << (stream_info.restored_from_token ? "yes" : "no")
               << " mode=" << (opts.force_shm ? "SHM fallback (forced)" : "DMA-BUF zero-copy (preferred)")
@@ -1575,18 +1575,18 @@ int main(int argc, char* argv[]) {
     pw_audio_opts.target_node = opts.audio_target;
     PipeWireAudioCapture audio_capture(pw_audio_opts);
 
-    llgss::core::TelemetryRegistry telemetry;
+    ghostdmi::core::TelemetryRegistry telemetry;
     ConfiguredVideoEncoder video_encoder(
-        llgss::codec::H264Profile::kHigh,
+        ghostdmi::codec::H264Profile::kHigh,
         ParseEncoderBackend(opts.encoder),
         [&video_capture, &telemetry](uint64_t mod, std::string_view reason) {
-            std::cerr << "[llgss] encoder rejected DMA-BUF (mod=0x" << std::hex << mod << std::dec
+            std::cerr << "[ghostdmi] encoder rejected DMA-BUF (mod=0x" << std::hex << mod << std::dec
                       << "): " << reason << " -> falling back to SHM/NV12\n";
             telemetry.SetZeroCopyActive(false);
             telemetry.SetCaptureMode("linux-pipewire-shm");
             (void)video_capture.NotifyDmaBufEncoderFailure(mod, reason);
         });
-    llgss::codec::OpusAudioEncoder audio_encoder;
+    ghostdmi::codec::OpusAudioEncoder audio_encoder;
 
     const int rc = RunServerLoop(
         opts,
@@ -1606,7 +1606,7 @@ int main(int argc, char* argv[]) {
         },
         [&]() {
             const auto vstats = video_capture.Stats();
-            std::cout << "[llgss] capture stats: mode="
+            std::cout << "[ghostdmi] capture stats: mode="
                       << CaptureMemoryModeName(vstats.active_mode)
                       << " reason=" << FallbackReasonName(vstats.fallback_reason)
                       << " zero_copy_frames=" << vstats.zero_copy_frames
@@ -1616,8 +1616,8 @@ int main(int argc, char* argv[]) {
 
     portal.Stop();
     return rc;
-#elif defined(_WIN32) && LLGSS_HAS_WINDOWS_CAPTURE
-    using namespace llgss::platform::win_cap;
+#elif defined(_WIN32) && GHOSTDMI_HAS_WINDOWS_CAPTURE
+    using namespace ghostdmi::platform::win_cap;
 
     DxgiVideoCaptureOptions dxgi_opts;
     dxgi_opts.display_id = opts.display_id;
@@ -1628,22 +1628,22 @@ int main(int argc, char* argv[]) {
     wasapi_opts.target_device = opts.audio_target;
     WasapiAudioCapture audio_capture(wasapi_opts);
 
-    llgss::core::TelemetryRegistry telemetry;
+    ghostdmi::core::TelemetryRegistry telemetry;
     std::atomic<bool> d3d11_fallback_done{false};
     ConfiguredVideoEncoder video_encoder(
-        llgss::codec::H264Profile::kHigh,
+        ghostdmi::codec::H264Profile::kHigh,
         ParseEncoderBackend(opts.encoder),
         {},
         [&video_capture, &telemetry, &d3d11_fallback_done](std::string_view reason) {
             if (!d3d11_fallback_done.exchange(true, std::memory_order_acq_rel)) {
-                std::cerr << "[llgss] encoder rejected D3D11 zero-copy frame: " << reason
+                std::cerr << "[ghostdmi] encoder rejected D3D11 zero-copy frame: " << reason
                           << " -> falling back to CPU NV12 staging\n";
             }
             telemetry.SetZeroCopyActive(false);
             telemetry.SetCaptureMode("windows-dxgi-cpu");
             video_capture.SetCpuFallback(true);
         });
-    llgss::codec::OpusAudioEncoder audio_encoder;
+    ghostdmi::codec::OpusAudioEncoder audio_encoder;
 
     const char* mode_label = opts.force_shm ? "windows-dxgi-cpu" : "windows-dxgi-d3d11";
     return RunServerLoop(
@@ -1659,7 +1659,7 @@ int main(int argc, char* argv[]) {
         {},
         [&]() {
             const auto vstats = video_capture.Stats();
-            std::cout << "[llgss] capture stats: display=" << vstats.active_display_id
+            std::cout << "[ghostdmi] capture stats: display=" << vstats.active_display_id
                       << " mode=" << (vstats.cpu_fallback_active ? "cpu-staging" : "d3d11-zero-copy")
                       << " zero_copy_frames=" << vstats.zero_copy_frames
                       << " cpu_fallback_frames=" << vstats.cpu_fallback_frames
@@ -1669,7 +1669,7 @@ int main(int argc, char* argv[]) {
                       << " reinits=" << vstats.reinit_count << '\n';
         });
 #else
-    std::cerr << "[llgss] live capture is not enabled on this platform build; "
+    std::cerr << "[ghostdmi] live capture is not enabled on this platform build; "
                  "run with --synthetic for end-to-end WebRTC streaming.\n";
     return 1;
 #endif

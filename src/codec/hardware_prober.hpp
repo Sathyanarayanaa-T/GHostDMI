@@ -7,7 +7,7 @@
 
 #include "codec/encoder_config.hpp"
 
-namespace llgss::codec {
+namespace ghostdmi::codec {
 
 /// Injectable probing callbacks allowing deterministic unit tests without a physical GPU.
 struct ProbeCallbacks {
@@ -61,4 +61,4 @@ private:
     ProbeCallbacks callbacks_;
 };
 
-} // namespace llgss::codec
+} // namespace ghostdmi::codec

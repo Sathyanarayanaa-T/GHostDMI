@@ -26,7 +26,7 @@
 #include "core/clock.hpp"
 #include "platform/windows/dxgi_cursor_compositor.hpp"
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -1038,6 +1038,6 @@ std::vector<DisplayDescriptor> EnumerateDxgiDisplays() {
     return EnumerateOutputsFromFactory(factory.Get());
 }
 
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap
 
 #endif // _WIN32

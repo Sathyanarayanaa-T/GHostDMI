@@ -40,7 +40,7 @@ inline int PollSignalingSockets(pollfd* fds, nfds_t nfds, int timeout_ms) {
 }
 #endif
 
-namespace llgss::net {
+namespace ghostdmi::net {
 
 inline constexpr int kSignalingPollTimeoutMs = 100;
 inline constexpr std::size_t kMaxSignalingHeaderBytes = 16384;
@@ -97,4 +97,4 @@ private:
     std::atomic<bool> interrupted_{false};
 };
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

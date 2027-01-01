@@ -20,8 +20,8 @@
         "CMAKE_CXX_STANDARD": "20",
         "CMAKE_CXX_STANDARD_REQUIRED": "ON",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "LLGSS_BUILD_TESTS": "ON",
-        "LLGSS_BUILD_SPIKES": "ON"
+        "GHOSTDMI_BUILD_TESTS": "ON",
+        "GHOSTDMI_BUILD_SPIKES": "ON"
       }
     },
     {
@@ -38,8 +38,8 @@
       "inherits": "linux-base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "LLGSS_ENABLE_ASAN": "ON",
-        "LLGSS_ENABLE_UBSAN": "ON"
+        "GHOSTDMI_ENABLE_ASAN": "ON",
+        "GHOSTDMI_ENABLE_UBSAN": "ON"
       }
     },
     {
@@ -48,7 +48,7 @@
       "inherits": "linux-base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "LLGSS_ENABLE_TSAN": "ON"
+        "GHOSTDMI_ENABLE_TSAN": "ON"
       }
     },
     {
@@ -73,8 +73,8 @@
         "CMAKE_CXX_STANDARD": "20",
         "CMAKE_CXX_STANDARD_REQUIRED": "ON",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "LLGSS_BUILD_TESTS": "ON",
-        "LLGSS_BUILD_SPIKES": "OFF"
+        "GHOSTDMI_BUILD_TESTS": "ON",
+        "GHOSTDMI_BUILD_SPIKES": "OFF"
       }
     },
     {

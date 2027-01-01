@@ -9,7 +9,7 @@
 #include "net/tls_cert.hpp"
 #include "net/webrtc_transport.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 TEST(WebRtcConfigTest, WiresPortRangeAndLanOnlyPolicy) {
@@ -155,4 +155,4 @@ TEST(SignalingServerTest, FallsBackToFreePortWhenRequestedPortIsBusy) {
 }
 
 } // namespace
-} // namespace llgss::net
+} // namespace ghostdmi::net

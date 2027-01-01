@@ -8,7 +8,7 @@
 
 #include "core/latency_histogram.hpp"
 
-namespace llgss::core {
+namespace ghostdmi::core {
 namespace {
 
 TEST(LatencyHistogramTest, EmptyHistogramReturnsZeros) {
@@ -124,4 +124,4 @@ TEST(LatencyHistogramTest, ConcurrentWritersAndReaderAreRaceFree) {
 }
 
 } // namespace
-} // namespace llgss::core
+} // namespace ghostdmi::core

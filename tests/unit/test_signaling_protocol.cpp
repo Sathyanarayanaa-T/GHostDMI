@@ -4,7 +4,7 @@
 
 #include "net/signaling_protocol.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 constexpr const char* kSampleOfferSdp =
@@ -141,4 +141,4 @@ TEST(SignalingStateMachineTest, FullOfferAnswerCandidateKeyframeAndReconnect) {
 }
 
 } // namespace
-} // namespace llgss::net
+} // namespace ghostdmi::net

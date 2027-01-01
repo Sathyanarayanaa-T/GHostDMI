@@ -80,7 +80,7 @@ struct ProbeConfig {
     int bitrate_kbps = 15000;
     int fps = 60;
     int duration_sec = 0;
-    std::filesystem::path web_dir = LLGSS_PROBE_DEFAULT_WEB_DIR;
+    std::filesystem::path web_dir = GHOSTDMI_PROBE_DEFAULT_WEB_DIR;
 };
 
 std::string ToLower(std::string s) {
@@ -224,7 +224,7 @@ bool GenerateSelfSignedCert(const std::filesystem::path& cert_path,
         return false;
     }
     X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC,
-                               reinterpret_cast<const unsigned char*>("LLGSS webOS Probe"), -1, -1, 0);
+                               reinterpret_cast<const unsigned char*>("GHostDMI webOS Probe"), -1, -1, 0);
     X509_set_subject_name(x509, name);
     X509_set_issuer_name(x509, name);
     X509_NAME_free(name);
@@ -641,12 +641,12 @@ public:
                 96, "profile-level-id=" + profile_.profile_level_id +
                         ";packetization-mode=1;level-asymmetry-allowed=1");
         }
-        video_desc.addSSRC(kVideoSsrc, "llgss-video");
+        video_desc.addSSRC(kVideoSsrc, "ghostdmi-video");
         video_desc.setBitrate(cfg_.bitrate_kbps);
         video_track_ = pc_->addTrack(video_desc);
 
         video_rtp_cfg_ = std::make_shared<rtc::RtpPacketizationConfig>(
-            kVideoSsrc, "llgss-video", 96, rtc::H264RtpPacketizer::ClockRate);
+            kVideoSsrc, "ghostdmi-video", 96, rtc::H264RtpPacketizer::ClockRate);
         auto h264_packetizer = std::make_shared<rtc::H264RtpPacketizer>(
             rtc::NalUnit::Separator::StartSequence, video_rtp_cfg_);
         auto video_sr = std::make_shared<rtc::RtcpSrReporter>(video_rtp_cfg_);
@@ -661,11 +661,11 @@ public:
         constexpr rtc::SSRC kAudioSsrc = 2;
         rtc::Description::Audio audio_desc("audio", rtc::Description::Direction::SendOnly);
         audio_desc.addOpusCodec(111);
-        audio_desc.addSSRC(kAudioSsrc, "llgss-audio");
+        audio_desc.addSSRC(kAudioSsrc, "ghostdmi-audio");
         audio_track_ = pc_->addTrack(audio_desc);
 
         auto audio_rtp_cfg = std::make_shared<rtc::RtpPacketizationConfig>(
-            kAudioSsrc, "llgss-audio", 111, rtc::OpusRtpPacketizer::DefaultClockRate);
+            kAudioSsrc, "ghostdmi-audio", 111, rtc::OpusRtpPacketizer::DefaultClockRate);
         auto opus_packetizer = std::make_shared<rtc::OpusRtpPacketizer>(audio_rtp_cfg);
         auto audio_sr = std::make_shared<rtc::RtcpSrReporter>(audio_rtp_cfg);
         opus_packetizer->addToChain(audio_sr);
@@ -1289,7 +1289,7 @@ int main(int argc, char** argv) {
 
     if (cfg.enable_tls) {
         if (cfg.cert_path.empty() || cfg.key_path.empty()) {
-            const std::filesystem::path dir = "/tmp/llgss_webos_probe";
+            const std::filesystem::path dir = "/tmp/ghostdmi_webos_probe";
             cfg.cert_path = (dir / "probe_cert.pem").string();
             cfg.key_path = (dir / "probe_key.pem").string();
             if (!GenerateSelfSignedCert(cfg.cert_path, cfg.key_path, lan_ips)) {
@@ -1319,7 +1319,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    std::cout << "LLGSS Phase 0 — LG webOS WebRTC Probe ready\n";
+    std::cout << "GHostDMI Phase 0 — LG webOS WebRTC Probe ready\n";
     if (http_fd >= 0) {
         std::cout << "  HTTP/WS  : http://127.0.0.1:" << cfg.http_port << "/\n";
         for (const auto& ip : lan_ips) {

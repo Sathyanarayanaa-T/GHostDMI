@@ -5,7 +5,7 @@
 #include <limits>
 #include <sstream>
 
-namespace llgss::codec {
+namespace ghostdmi::codec {
 namespace {
 
 constexpr int kAvProfileH264Constrained = (1 << 9);
@@ -301,4 +301,4 @@ BuiltEncoderParams BuildEncoderParams(const VideoEncoderConfig& config,
     return params;
 }
 
-} // namespace llgss::codec
+} // namespace ghostdmi::codec

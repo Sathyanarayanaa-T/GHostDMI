@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=LLGSS
-GenericName=Low-Latency Game Streaming Service
+Name=GHostDMI
+GenericName=Possess your TV.
 Comment=Self-hosted WebRTC desktop streamer for LG webOS and browsers
-Exec=llgss --ui
-Icon=llgss
+Exec=ghostdmi --ui
+Icon=ghostdmi
 Terminal=false
 Categories=AudioVideo;Network;Utility;
 Keywords=webrtc;stream;game;screen;cast;

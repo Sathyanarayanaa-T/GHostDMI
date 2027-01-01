@@ -16,7 +16,7 @@ extern "C" {
 #include <libavutil/opt.h>
 }
 
-namespace llgss::codec::detail {
+namespace ghostdmi::codec::detail {
 
 struct AVCodecContextDeleter {
     void operator()(AVCodecContext* ctx) const noexcept {
@@ -200,4 +200,4 @@ inline bool OpenEncoderSession(const VideoEncoderConfig& config,
     return true;
 }
 
-} // namespace llgss::codec::detail
+} // namespace ghostdmi::codec::detail

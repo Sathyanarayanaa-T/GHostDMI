@@ -4,7 +4,7 @@
 
 #include "platform/windows/dxgi_recovery_state.hpp"
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 namespace {
 
 TEST(DxgiRecoveryStateTest, ClassifiesStandardDxgiHresults) {
@@ -122,4 +122,4 @@ TEST(DxgiRecoveryStateTest, EscalatesFatalAfterMaxRetriesAndResetsOnSuccess) {
 }
 
 } // namespace
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

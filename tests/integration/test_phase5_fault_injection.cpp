@@ -45,7 +45,7 @@ inline int CloseSock(SocketHandle s) { return ::close(s); }
 #include "net/signaling_server.hpp"
 #include "net/webrtc_transport.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -461,4 +461,4 @@ TEST(Phase5FaultInjectionTest, HttpMetricsEndpointReturnsLiveAdvancingJson) {
 }
 
 } // namespace
-} // namespace llgss::net
+} // namespace ghostdmi::net

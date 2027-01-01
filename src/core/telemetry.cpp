@@ -7,7 +7,7 @@
 #include <locale>
 #include <sstream>
 
-namespace llgss::core {
+namespace ghostdmi::core {
 namespace {
 
 double SafeFinite(double v) noexcept {
@@ -222,4 +222,4 @@ TelemetrySnapshot TelemetryRegistry::Snapshot() const {
     return snap;
 }
 
-} // namespace llgss::core
+} // namespace ghostdmi::core

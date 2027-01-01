@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 
 /// Standard DXGI_OUTDUPL_POINTER_SHAPE_TYPE values (no Win32 headers required).
 inline constexpr uint32_t kDxgiPointerShapeMonochrome = 0x1U;
@@ -63,4 +63,4 @@ bool CompositeCursorOnBgra(const CursorState& cursor,
                            int32_t dst_origin_x = 0,
                            int32_t dst_origin_y = 0) noexcept;
 
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

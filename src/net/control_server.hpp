@@ -12,7 +12,7 @@
 
 #include "net/control_protocol.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 
 struct ControlActionResult {
     bool ok = false;
@@ -54,7 +54,7 @@ struct ControlServerConfig {
 /// Security invariants:
 /// - Always binds strictly to `127.0.0.1` (never exposed to LAN/Wi-Fi).
 /// - Every mutating `POST` endpoint requires a matching per-process CSRF token
-///   in the `X-LLGSS-Token` header (injected into `control.html` at serve time).
+///   in the `X-GHostDMI-Token` header (injected into `control.html` at serve time).
 /// - Sets `X-Frame-Options: DENY`, `Content-Security-Policy`, and `no-store`.
 class ControlServer {
 public:
@@ -106,4 +106,4 @@ private:
     std::vector<WorkerEntry> workers_;
 };
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

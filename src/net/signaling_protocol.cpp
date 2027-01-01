@@ -7,7 +7,7 @@
 
 #include "net/sdp_profile.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 // Strict minimal RFC 8259 JSON parser (top-level object with bounded nesting).
@@ -633,4 +633,4 @@ void SignalingStateMachine::Reset() noexcept {
     keyframe_requests_ = 0;
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

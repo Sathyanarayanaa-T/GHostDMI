@@ -29,7 +29,7 @@
 #include "core/clock.hpp"
 #include "platform/windows/wasapi_resampler.hpp"
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 namespace {
 
 using Microsoft::WRL::ComPtr;
@@ -612,6 +612,6 @@ std::string WasapiAudioCapture::last_error() const {
     return last_error_;
 }
 
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap
 
 #endif // _WIN32

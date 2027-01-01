@@ -12,7 +12,7 @@
 
 #include "platform/linux/raii_fd.hpp"
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 namespace {
 
 bool WriteAll(int fd, const char* data, std::size_t len) noexcept {
@@ -39,10 +39,10 @@ std::string ErrnoMessage(const char* prefix, int err) {
 std::filesystem::path ResolveDefaultPortalTokenPath() {
     if (const char* xdg_state = std::getenv("XDG_STATE_HOME");
         xdg_state != nullptr && xdg_state[0] == '/') {
-        return std::filesystem::path(xdg_state) / "llgss" / "portal_token";
+        return std::filesystem::path(xdg_state) / "ghostdmi" / "portal_token";
     }
     if (const char* home = std::getenv("HOME"); home != nullptr && home[0] == '/') {
-        return std::filesystem::path(home) / ".local" / "state" / "llgss" / "portal_token";
+        return std::filesystem::path(home) / ".local" / "state" / "ghostdmi" / "portal_token";
     }
     return {};
 }
@@ -184,4 +184,4 @@ bool SavePortalToken(const std::filesystem::path& path,
     return true;
 }
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

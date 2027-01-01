@@ -25,7 +25,7 @@ static int CloseSock(int s) { return ::close(s); }
 
 #include "net/control_server.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 std::string RawHttpRequest(uint16_t port, const std::string& req) {
@@ -56,11 +56,11 @@ std::string RawHttpRequest(uint16_t port, const std::string& req) {
 } // namespace
 
 TEST(ControlServerIntegrationTest, EnforcesCsrfAndHandlesStartStopLifecycle) {
-    const auto tmp_dir = std::filesystem::temp_directory_path() / "llgss_ctrl_test_web";
+    const auto tmp_dir = std::filesystem::temp_directory_path() / "ghostdmi_ctrl_test_web";
     std::filesystem::create_directories(tmp_dir);
     {
         std::ofstream fh(tmp_dir / "control.html");
-        fh << "<!doctype html><meta name=\"llgss-csrf\" content=\"__LLGSS_CSRF_TOKEN__\">";
+        fh << "<!doctype html><meta name=\"ghostdmi-csrf\" content=\"__GHOSTDMI_CSRF_TOKEN__\">";
     }
 
     std::atomic<bool> running_state{false};
@@ -134,7 +134,7 @@ TEST(ControlServerIntegrationTest, EnforcesCsrfAndHandlesStartStopLifecycle) {
     const std::string start_resp = RawHttpRequest(
         port,
         "POST /api/start HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
-        "X-LLGSS-Token: " + srv.csrf_token() + "\r\n"
+        "X-GHostDMI-Token: " + srv.csrf_token() + "\r\n"
         "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body);
     EXPECT_NE(start_resp.find("202 Accepted"), std::string::npos);
     EXPECT_TRUE(running_state.load());
@@ -144,7 +144,7 @@ TEST(ControlServerIntegrationTest, EnforcesCsrfAndHandlesStartStopLifecycle) {
     const std::string stop_resp = RawHttpRequest(
         port,
         "POST /api/stop HTTP/1.1\r\nHost: 127.0.0.1\r\n"
-        "X-LLGSS-Token: " + srv.csrf_token() + "\r\n"
+        "X-GHostDMI-Token: " + srv.csrf_token() + "\r\n"
         "Content-Length: 2\r\n\r\n{}");
     EXPECT_NE(stop_resp.find("200 OK"), std::string::npos);
     EXPECT_FALSE(running_state.load());
@@ -153,4 +153,4 @@ TEST(ControlServerIntegrationTest, EnforcesCsrfAndHandlesStartStopLifecycle) {
     std::filesystem::remove_all(tmp_dir);
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

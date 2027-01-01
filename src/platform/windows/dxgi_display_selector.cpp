@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cctype>
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 namespace {
 
 unsigned char ToAsciiLower(char ch) noexcept {
@@ -118,4 +118,4 @@ DisplaySelectionResult SelectDisplayTarget(const std::vector<DisplayDescriptor>&
     return result;
 }
 
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

@@ -6,12 +6,12 @@
 #include <string>
 #include <string_view>
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 
 inline constexpr std::size_t kMaxPortalTokenLength = 512;
 
-/// Resolves `$XDG_STATE_HOME/llgss/portal_token`, falling back to
-/// `$HOME/.local/state/llgss/portal_token`. Returns empty path if neither is set.
+/// Resolves `$XDG_STATE_HOME/ghostdmi/portal_token`, falling back to
+/// `$HOME/.local/state/ghostdmi/portal_token`. Returns empty path if neither is set.
 [[nodiscard]] std::filesystem::path ResolveDefaultPortalTokenPath();
 
 /// Validates and trims trailing CR/LF from a ScreenCast `restore_token`.
@@ -28,4 +28,4 @@ inline constexpr std::size_t kMaxPortalTokenLength = 512;
                                    std::string_view token,
                                    std::string* error_out = nullptr);
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

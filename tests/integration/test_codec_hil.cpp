@@ -15,21 +15,21 @@
 
 namespace {
 
-using llgss::codec::AccessUnitSummary;
-using llgss::codec::CurrentEncoderPlatform;
-using llgss::codec::FFmpegVideoEncoder;
-using llgss::codec::H264Profile;
-using llgss::codec::HardwareProber;
-using llgss::codec::InspectAccessUnit;
-using llgss::codec::IsHardwareBackend;
-using llgss::codec::ProbeOrderForPlatform;
-using llgss::codec::ProbeResult;
-using llgss::codec::VideoEncoderBackend;
-using llgss::codec::VideoEncoderConfig;
-using llgss::core::DisplayTarget;
-using llgss::core::EncodedPacket;
-using llgss::core::GpuFrame;
-using llgss::fakes::SyntheticVideoCapture;
+using ghostdmi::codec::AccessUnitSummary;
+using ghostdmi::codec::CurrentEncoderPlatform;
+using ghostdmi::codec::FFmpegVideoEncoder;
+using ghostdmi::codec::H264Profile;
+using ghostdmi::codec::HardwareProber;
+using ghostdmi::codec::InspectAccessUnit;
+using ghostdmi::codec::IsHardwareBackend;
+using ghostdmi::codec::ProbeOrderForPlatform;
+using ghostdmi::codec::ProbeResult;
+using ghostdmi::codec::VideoEncoderBackend;
+using ghostdmi::codec::VideoEncoderConfig;
+using ghostdmi::core::DisplayTarget;
+using ghostdmi::core::EncodedPacket;
+using ghostdmi::core::GpuFrame;
+using ghostdmi::fakes::SyntheticVideoCapture;
 
 double Percentile(const std::vector<double>& sorted, double pct) {
     if (sorted.empty()) {

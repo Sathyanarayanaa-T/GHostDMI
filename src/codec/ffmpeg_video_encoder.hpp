@@ -12,7 +12,7 @@
 #include "codec/hardware_prober.hpp"
 #include "core/video_types.hpp"
 
-namespace llgss::codec {
+namespace ghostdmi::codec {
 
 inline constexpr std::size_t kMaxDmaBufPlanes = 4;
 
@@ -131,4 +131,4 @@ private:
     std::atomic<bool> keyframe_requested_{false};
 };
 
-} // namespace llgss::codec
+} // namespace ghostdmi::codec

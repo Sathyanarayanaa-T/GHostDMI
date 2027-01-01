@@ -3,7 +3,7 @@
 #include <chrono>
 #include <cstdint>
 
-namespace llgss::core {
+namespace ghostdmi::core {
 
 using Clock = std::chrono::steady_clock;
 using TimePoint = Clock::time_point;
@@ -39,4 +39,4 @@ private:
     TimePoint start_;
 };
 
-} // namespace llgss::core
+} // namespace ghostdmi::core

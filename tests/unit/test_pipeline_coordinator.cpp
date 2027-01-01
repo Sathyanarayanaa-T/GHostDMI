@@ -10,7 +10,7 @@
 
 namespace {
 
-class StubVideoEncoder final : public llgss::core::IVideoEncoder {
+class StubVideoEncoder final : public ghostdmi::core::IVideoEncoder {
 public:
     bool Initialize(uint32_t width, uint32_t height, uint32_t fps, uint32_t bitrate_kbps) override {
         (void)fps;
@@ -19,7 +19,7 @@ public:
         return initialized_.load(std::memory_order_acquire);
     }
 
-    bool Encode(const llgss::core::GpuFrame& frame, llgss::core::EncodedPacket& out_pkt) override {
+    bool Encode(const ghostdmi::core::GpuFrame& frame, ghostdmi::core::EncodedPacket& out_pkt) override {
         const bool is_idr = keyframe_pending_.exchange(false, std::memory_order_acq_rel);
         out_pkt.annexb_data = {0x00, 0x00, 0x00, 0x01, static_cast<uint8_t>(is_idr ? 0x65 : 0x41)};
         out_pkt.pts_us = frame.pts_us;
@@ -45,15 +45,15 @@ private:
     std::atomic<uint64_t> keyframes_emitted_{0};
 };
 
-class StubAudioEncoder final : public llgss::core::IAudioEncoder {
+class StubAudioEncoder final : public ghostdmi::core::IAudioEncoder {
 public:
     bool Initialize(uint32_t sample_rate, uint16_t channels, uint32_t bitrate_kbps) override {
         (void)bitrate_kbps;
         return sample_rate > 0 && channels > 0;
     }
 
-    bool Encode(const llgss::core::AudioFrame& frame,
-                llgss::core::EncodedAudioPacket& out_pkt) override {
+    bool Encode(const ghostdmi::core::AudioFrame& frame,
+                ghostdmi::core::EncodedAudioPacket& out_pkt) override {
         out_pkt.data = {0xF8, 0xFF, 0xFE};
         out_pkt.pts_us = frame.pts_us;
         out_pkt.num_samples = frame.num_samples;
@@ -62,31 +62,31 @@ public:
 };
 
 TEST(PipelineCoordinatorTest, RejectsMissingOrMismatchedDependencies) {
-    llgss::core::PipelineConfig cfg;
+    ghostdmi::core::PipelineConfig cfg;
     cfg.display = {"test", 320, 240, 60};
     cfg.audio = {48000, 2, 480};
 
-    llgss::core::PipelineCoordinator missing_all(cfg, {});
+    ghostdmi::core::PipelineCoordinator missing_all(cfg, {});
     EXPECT_FALSE(missing_all.Start());
     EXPECT_FALSE(missing_all.IsRunning());
 
-    llgss::fakes::SyntheticVideoCapture video_cap(false);
+    ghostdmi::fakes::SyntheticVideoCapture video_cap(false);
     StubVideoEncoder video_enc;
-    llgss::fakes::SyntheticAudioCapture audio_cap(false);
+    ghostdmi::fakes::SyntheticAudioCapture audio_cap(false);
 
     // Audio capture without audio encoder must fail Start().
-    llgss::core::PipelineDependencies mismatched;
+    ghostdmi::core::PipelineDependencies mismatched;
     mismatched.video_capture = &video_cap;
     mismatched.video_encoder = &video_enc;
     mismatched.audio_capture = &audio_cap;
-    llgss::core::PipelineCoordinator bad_audio(cfg, mismatched);
+    ghostdmi::core::PipelineCoordinator bad_audio(cfg, mismatched);
     EXPECT_FALSE(bad_audio.Start());
     EXPECT_FALSE(bad_audio.IsRunning());
 }
 
 TEST(PipelineCoordinatorTest, StartStopRestartLifecycleAndKeyframeForwarding) {
-    llgss::fakes::SyntheticVideoCapture video_cap(true);
-    llgss::fakes::SyntheticAudioCapture audio_cap(true);
+    ghostdmi::fakes::SyntheticVideoCapture video_cap(true);
+    ghostdmi::fakes::SyntheticAudioCapture audio_cap(true);
     StubVideoEncoder video_enc;
     StubAudioEncoder audio_enc;
 
@@ -94,27 +94,27 @@ TEST(PipelineCoordinatorTest, StartStopRestartLifecycleAndKeyframeForwarding) {
     std::atomic<uint64_t> dispatched_audio{0};
     std::atomic<uint64_t> dispatched_keyframes{0};
 
-    llgss::core::PipelineConfig cfg;
+    ghostdmi::core::PipelineConfig cfg;
     cfg.display = {"synthetic-0", 320, 240, 60};
     cfg.audio = {48000, 2, 480};
     cfg.capture_timeout_ms = 20;
 
-    llgss::core::PipelineDependencies deps;
+    ghostdmi::core::PipelineDependencies deps;
     deps.video_capture = &video_cap;
     deps.video_encoder = &video_enc;
     deps.audio_capture = &audio_cap;
     deps.audio_encoder = &audio_enc;
-    deps.on_video_packet = [&](llgss::core::EncodedPacket&& pkt) {
+    deps.on_video_packet = [&](ghostdmi::core::EncodedPacket&& pkt) {
         if (pkt.is_keyframe) {
             dispatched_keyframes.fetch_add(1, std::memory_order_release);
         }
         dispatched_video.fetch_add(1, std::memory_order_release);
     };
-    deps.on_audio_packet = [&](llgss::core::EncodedAudioPacket&&) {
+    deps.on_audio_packet = [&](ghostdmi::core::EncodedAudioPacket&&) {
         dispatched_audio.fetch_add(1, std::memory_order_release);
     };
 
-    llgss::core::PipelineCoordinator coordinator(cfg, deps);
+    ghostdmi::core::PipelineCoordinator coordinator(cfg, deps);
 
     // Run 3 complete Start -> stream -> RequestKeyframe -> Stop cycles.
     for (int cycle = 0; cycle < 3; ++cycle) {
@@ -160,22 +160,22 @@ TEST(PipelineCoordinatorTest, StartStopRestartLifecycleAndKeyframeForwarding) {
 }
 
 TEST(PipelineCoordinatorTest, VideoOnlyPipelineShutsDownCleanly) {
-    llgss::fakes::SyntheticVideoCapture video_cap(true);
+    ghostdmi::fakes::SyntheticVideoCapture video_cap(true);
     StubVideoEncoder video_enc;
     std::atomic<uint64_t> dispatched{0};
 
-    llgss::core::PipelineConfig cfg;
+    ghostdmi::core::PipelineConfig cfg;
     cfg.display = {"synthetic-0", 320, 240, 60};
     cfg.capture_timeout_ms = 20;
 
-    llgss::core::PipelineDependencies deps;
+    ghostdmi::core::PipelineDependencies deps;
     deps.video_capture = &video_cap;
     deps.video_encoder = &video_enc;
-    deps.on_video_packet = [&](llgss::core::EncodedPacket&&) {
+    deps.on_video_packet = [&](ghostdmi::core::EncodedPacket&&) {
         dispatched.fetch_add(1, std::memory_order_release);
     };
 
-    llgss::core::PipelineCoordinator coordinator(cfg, deps);
+    ghostdmi::core::PipelineCoordinator coordinator(cfg, deps);
     ASSERT_TRUE(coordinator.Start());
 
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
@@ -190,20 +190,20 @@ TEST(PipelineCoordinatorTest, VideoOnlyPipelineShutsDownCleanly) {
 }
 
 TEST(PipelineCoordinatorTest, EncodedPacketDropRequestsKeyframe) {
-    llgss::fakes::SyntheticVideoCapture video_cap(false);
+    ghostdmi::fakes::SyntheticVideoCapture video_cap(false);
     StubVideoEncoder video_enc;
     std::atomic<bool> block_dispatch{true};
     std::atomic<bool> dispatch_entered{false};
     std::atomic<uint64_t> dispatched{0};
 
-    llgss::core::PipelineConfig cfg;
+    ghostdmi::core::PipelineConfig cfg;
     cfg.display = {"synthetic-0", 320, 240, 60};
     cfg.capture_timeout_ms = 5;
 
-    llgss::core::PipelineDependencies deps;
+    ghostdmi::core::PipelineDependencies deps;
     deps.video_capture = &video_cap;
     deps.video_encoder = &video_enc;
-    deps.on_video_packet = [&](llgss::core::EncodedPacket&&) {
+    deps.on_video_packet = [&](ghostdmi::core::EncodedPacket&&) {
         dispatch_entered.store(true, std::memory_order_release);
         while (block_dispatch.load(std::memory_order_acquire)) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -211,7 +211,7 @@ TEST(PipelineCoordinatorTest, EncodedPacketDropRequestsKeyframe) {
         dispatched.fetch_add(1, std::memory_order_release);
     };
 
-    llgss::core::PipelineCoordinator coordinator(cfg, deps);
+    ghostdmi::core::PipelineCoordinator coordinator(cfg, deps);
     ASSERT_TRUE(coordinator.Start());
 
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
@@ -233,22 +233,22 @@ TEST(PipelineCoordinatorTest, EncodedPacketDropRequestsKeyframe) {
     EXPECT_GE(video_enc.keyframes_emitted(), 1u);
 }
 
-class ToggleZeroCopyCapture final : public llgss::core::IVideoCapture {
+class ToggleZeroCopyCapture final : public ghostdmi::core::IVideoCapture {
 public:
-    bool Initialize(const llgss::core::DisplayTarget&) override { return true; }
-    bool AcquireFrame(llgss::core::GpuFrame& out_frame, uint32_t) override {
+    bool Initialize(const ghostdmi::core::DisplayTarget&) override { return true; }
+    bool AcquireFrame(ghostdmi::core::GpuFrame& out_frame, uint32_t) override {
         const uint64_t id = frame_id_.fetch_add(1, std::memory_order_relaxed);
         out_frame.frame_id = id;
         out_frame.width = 64;
         out_frame.height = 64;
         out_frame.is_zero_copy = zero_copy_.load(std::memory_order_acquire);
         out_frame.format = out_frame.is_zero_copy
-                               ? llgss::core::PixelFormat::kDmaBuf
-                               : llgss::core::PixelFormat::kNv12;
+                               ? ghostdmi::core::PixelFormat::kDmaBuf
+                               : ghostdmi::core::PixelFormat::kNv12;
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
         return true;
     }
-    void ReleaseFrame(const llgss::core::GpuFrame&) override {}
+    void ReleaseFrame(const ghostdmi::core::GpuFrame&) override {}
     void Stop() noexcept override {}
     void SetZeroCopy(bool enabled) noexcept {
         zero_copy_.store(enabled, std::memory_order_release);
@@ -262,20 +262,20 @@ private:
 TEST(PipelineCoordinatorTest, ZeroCopyActiveReflectsActualEncodedFrameMode) {
     ToggleZeroCopyCapture video_cap;
     StubVideoEncoder video_enc;
-    llgss::core::TelemetryRegistry telemetry;
+    ghostdmi::core::TelemetryRegistry telemetry;
     // Start misleadingly false, then flip to true on real zero-copy frame, then back to false.
     telemetry.SetZeroCopyActive(false);
 
-    llgss::core::PipelineConfig cfg;
+    ghostdmi::core::PipelineConfig cfg;
     cfg.display = {"toggle-0", 64, 64, 60};
     cfg.capture_timeout_ms = 5;
 
-    llgss::core::PipelineDependencies deps;
+    ghostdmi::core::PipelineDependencies deps;
     deps.video_capture = &video_cap;
     deps.video_encoder = &video_enc;
     deps.telemetry = &telemetry;
 
-    llgss::core::PipelineCoordinator coordinator(cfg, deps);
+    ghostdmi::core::PipelineCoordinator coordinator(cfg, deps);
     ASSERT_TRUE(coordinator.Start());
 
     const auto d1 = std::chrono::steady_clock::now() + std::chrono::seconds(2);

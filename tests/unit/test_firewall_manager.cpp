@@ -2,7 +2,7 @@
 
 #include "platform/linux/firewall_manager.hpp"
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 
 TEST(FirewallManagerTest, ClassifiesRfc1918CidrsStrictly) {
     EXPECT_TRUE(IsRfc1918Cidr("192.168.1.0/24"));
@@ -46,16 +46,16 @@ TEST(FirewallManagerTest, ParsesIpRouteSubnetsAndSkipsVirtualIfaces) {
 
 TEST(FirewallManagerTest, BuildsSafeManualCommands) {
     const std::string up = BuildManualFirewallCommand(
-        "scripts/linux/llgss-firewall.sh", "up", 8080, 8443, 50000, 50031, true);
-    EXPECT_NE(up.find("sudo scripts/linux/llgss-firewall.sh up"), std::string::npos);
+        "scripts/linux/ghostdmi-firewall.sh", "up", 8080, 8443, 50000, 50031, true);
+    EXPECT_NE(up.find("sudo scripts/linux/ghostdmi-firewall.sh up"), std::string::npos);
     EXPECT_NE(up.find("--allow-non-rfc1918"), std::string::npos);
     EXPECT_NE(up.find("--http-port 8080"), std::string::npos);
     EXPECT_NE(up.find("--https-port 8443"), std::string::npos);
     EXPECT_NE(up.find("--udp-range 50000:50031"), std::string::npos);
 
     const std::string down = BuildManualFirewallCommand(
-        "scripts/linux/llgss-firewall.sh", "down", 0, 0, 0, 0, false);
-    EXPECT_EQ(down, "sudo scripts/linux/llgss-firewall.sh down");
+        "scripts/linux/ghostdmi-firewall.sh", "down", 0, 0, 0, 0, false);
+    EXPECT_EQ(down, "sudo scripts/linux/ghostdmi-firewall.sh down");
 }
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

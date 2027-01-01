@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-namespace llgss::codec {
+namespace ghostdmi::codec {
 
 enum class H264Profile : uint8_t {
     kConstrainedBaseline = 0, // Canonical SDP: 42e02a (L4.2)
@@ -122,4 +122,4 @@ struct BuiltEncoderParams {
                                                     VideoEncoderBackend backend,
                                                     const NvencCapabilityFlags& nvenc_caps = {});
 
-} // namespace llgss::codec
+} // namespace ghostdmi::codec

@@ -1,10 +1,13 @@
 # Install
 
-You can install LLGSS from prebuilt `v0.1.0` release archives, build a Linux Flatpak, or compile directly from source.
+You can install GHostDMI from prebuilt `v0.1.0` release archives, build a Linux Flatpak, or compile directly from source.
 
 ## Prebuilt Releases (`v0.1.0`)
 
-Download the latest release from [GitHub Releases](https://github.com/Sathyanarayanaa-T/LLGSS/releases/latest). Launching `llgss` (or `llgss.exe`) with no arguments opens the local **Host Control UI** at `http://127.0.0.1:18080/` in your default browser.
+Download the latest release from [GitHub Releases](https://github.com/Sathyanarayanaa-T/LLGSS/releases/latest). Launching `ghostdmi` (or `llgss` on `v0.1.0`) with no arguments opens the local **Host Control UI** at `http://127.0.0.1:18080/` in your default browser.
+
+!!! note "Rename note (`v0.1.0`)"
+    The project was renamed from **LLGSS** to **GHostDMI**. Existing `v0.1.0` release archives on GitHub still use `llgss-0.1.0-*` filenames and `llgss.exe`; future releases and source builds use `ghostdmi-<version>-*` and `ghostdmi.exe`.
 
 === "Linux (AppImage)"
 
@@ -54,14 +57,14 @@ Download the latest release from [GitHub Releases](https://github.com/Sathyanara
 
         ```bash
         mkdir -p ~/.local/share/applications ~/.local/share/icons/hicolor/scalable/apps
-        cat > ~/.local/share/applications/llgss.desktop <<EOF
+        cat > ~/.local/share/applications/ghostdmi.desktop <<EOF
         [Desktop Entry]
         Type=Application
-        Name=LLGSS
-        GenericName=Low-Latency Game Streaming Service
+        Name=GHostDMI
+        GenericName=Possess your TV.
         Comment=Self-hosted WebRTC desktop streamer for LG webOS and browsers
         Exec=$HOME/Applications/llgss-0.1.0-x86_64.AppImage --ui
-        Icon=llgss
+        Icon=ghostdmi
         Terminal=false
         Categories=AudioVideo;Network;Utility;
         Keywords=webrtc;stream;game;screen;cast;
@@ -69,11 +72,11 @@ Download the latest release from [GitHub Releases](https://github.com/Sathyanara
         update-desktop-database ~/.local/share/applications 2>/dev/null || true
         ```
 
-        Add `--appimage-extract-and-run` before `--ui` in `Exec=` if `fuse2` is not installed. You can also copy [`packaging/linux/llgss.svg`](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/packaging/linux/llgss.svg) to `~/.local/share/icons/hicolor/scalable/apps/llgss.svg` for the icon, or manage updates with tools like Gear Lever.
+        Add `--appimage-extract-and-run` before `--ui` in `Exec=` if `fuse2` is not installed. You can also copy [`packaging/linux/ghostdmi.svg`](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/packaging/linux/ghostdmi.svg) to `~/.local/share/icons/hicolor/scalable/apps/ghostdmi.svg` for the icon, or manage updates with tools like Gear Lever.
 
-    To stop LLGSS cleanly when launched without a terminal, run `pkill -TERM llgss`.
+    To stop GHostDMI cleanly when launched without a terminal, run `pkill -TERM ghostdmi`.
 
-    **Linux firewall:** When `ufw` is active, open the **Firewall & LAN Access** card inside the Host Control UI to add temporary `LLGSS-MANAGED` LAN-only rules via your desktop `pkexec` password prompt (removed automatically on Stop/exit). The daemon never runs as root.
+    **Linux firewall:** When `ufw` is active, open the **Firewall & LAN Access** card inside the Host Control UI to add temporary `GHOSTDMI-MANAGED` LAN-only rules via your desktop `pkexec` password prompt (removed automatically on Stop/exit). The daemon never runs as root.
 
 === "Windows (Portable ZIP)"
 
@@ -88,8 +91,8 @@ Download the latest release from [GitHub Releases](https://github.com/Sathyanara
         Select-String "llgss-0.1.0-windows-x64.zip" .\SHA256SUMS.txt
         ```
 
-    3. Right-click the ZIP and choose **Extract All...** (for example, to `C:\Apps\LLGSS`).
-    4. Double-click `llgss.exe`. It launches the Host Control UI at `http://127.0.0.1:18080/` in your default browser (a console window remains open for logs while streaming).
+    3. Right-click the ZIP and choose **Extract All...** (for example, to `C:\Apps\GHostDMI`).
+    4. Double-click `llgss.exe` (`ghostdmi.exe` on future releases/source builds). It launches the Host Control UI at `http://127.0.0.1:18080/` in your default browser (a console window remains open for logs while streaming).
     5. *(Optional)* Add Start Menu and Desktop shortcuts by right-clicking `Install-Shortcut.ps1` in the extracted folder and choosing **Run with PowerShell**, or run from PowerShell:
 
         ```powershell
@@ -104,11 +107,11 @@ Download the latest release from [GitHub Releases](https://github.com/Sathyanara
 
 ## Linux Flatpak (Alternative)
 
-The least-privilege manifest at [`packaging/linux/io.github.llgss.LLGSS.yml`](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/packaging/linux/io.github.llgss.LLGSS.yml) requests only `--share=network`, `--socket=wayland`, `--filesystem=xdg-run/pipewire-0`, `--talk-name=org.freedesktop.portal.Desktop`, and `--device=dri` (no root, no `--filesystem=host`).
+The least-privilege manifest at [`packaging/linux/io.github.ghostdmi.GHostDMI.yml`](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/packaging/linux/io.github.ghostdmi.GHostDMI.yml) requests only `--share=network`, `--socket=wayland`, `--filesystem=xdg-run/pipewire-0`, `--talk-name=org.freedesktop.portal.Desktop`, and `--device=dri` (no root, no `--filesystem=host`).
 
 ```bash
-flatpak-builder --user --install --force-clean build/flatpak packaging/linux/io.github.llgss.LLGSS.yml
-flatpak run io.github.llgss.LLGSS --ui
+flatpak-builder --user --install --force-clean build/flatpak packaging/linux/io.github.ghostdmi.GHostDMI.yml
+flatpak run io.github.ghostdmi.GHostDMI --ui
 ```
 
 Building the Flatpak requires network access to download `org.freedesktop.Platform` / `org.freedesktop.Sdk` `24.08`, `org.freedesktop.Platform.ffmpeg-full`, and CMake `FetchContent` sources.
@@ -148,16 +151,16 @@ Building the Flatpak requires network access to download `org.freedesktop.Platfo
 
 ```bash
 git clone https://github.com/Sathyanarayanaa-T/LLGSS.git
-cd LLGSS
+cd GHostDMI
 
 cmake --preset linux-release
 cmake --build --preset linux-release
 ```
 
-*(Optional)* Install into a self-contained prefix (`<prefix>/bin/llgss`, `<prefix>/share/llgss/web/`, firewall scripts, and docs):
+*(Optional)* Install into a self-contained prefix (`<prefix>/bin/ghostdmi`, `<prefix>/share/ghostdmi/web/`, firewall scripts, and docs):
 
 ```bash
-cmake --install build/linux-release --prefix ~/.local --component llgss
+cmake --install build/linux-release --prefix ~/.local --component ghostdmi
 ```
 
 ### Windows
@@ -189,7 +192,7 @@ Alternatively, provide prebuilt archives and set `FFMPEG_ROOT`, `OPUS_ROOT`, and
 
 ```powershell
 git clone https://github.com/Sathyanarayanaa-T/LLGSS.git
-cd LLGSS
+cd GHostDMI
 
 cmake --preset windows-msvc-release -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
 cmake --build --preset windows-msvc-release

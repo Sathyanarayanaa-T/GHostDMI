@@ -11,7 +11,7 @@
 #include <ifaddrs.h>
 #endif
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 #ifdef _WIN32
@@ -535,4 +535,4 @@ std::optional<std::pair<uint8_t, std::string>> SignalingClientConn::WsReadMessag
     }
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

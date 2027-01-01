@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 
 /// Standard DXGI HRESULT numeric constants (no Win32 headers required).
 inline constexpr uint32_t kDxgiHrOk = 0x00000000U;
@@ -100,4 +100,4 @@ private:
     bool escalated_ = false;
 };
 
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

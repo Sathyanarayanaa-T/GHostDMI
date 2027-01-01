@@ -27,22 +27,22 @@ extern "C" {
 
 namespace {
 
-using llgss::codec::AccessUnitSummary;
-using llgss::codec::FFmpegVideoEncoder;
-using llgss::codec::H264Profile;
-using llgss::codec::InspectAccessUnit;
-using llgss::codec::OpusAudioEncoder;
-using llgss::codec::VideoEncoderBackend;
-using llgss::codec::VideoEncoderConfig;
-using llgss::core::AudioFormat;
-using llgss::core::AudioFrame;
-using llgss::core::DisplayTarget;
-using llgss::core::EncodedAudioPacket;
-using llgss::core::EncodedPacket;
-using llgss::core::GpuFrame;
-using llgss::core::PixelFormat;
-using llgss::fakes::SyntheticAudioCapture;
-using llgss::fakes::SyntheticVideoCapture;
+using ghostdmi::codec::AccessUnitSummary;
+using ghostdmi::codec::FFmpegVideoEncoder;
+using ghostdmi::codec::H264Profile;
+using ghostdmi::codec::InspectAccessUnit;
+using ghostdmi::codec::OpusAudioEncoder;
+using ghostdmi::codec::VideoEncoderBackend;
+using ghostdmi::codec::VideoEncoderConfig;
+using ghostdmi::core::AudioFormat;
+using ghostdmi::core::AudioFrame;
+using ghostdmi::core::DisplayTarget;
+using ghostdmi::core::EncodedAudioPacket;
+using ghostdmi::core::EncodedPacket;
+using ghostdmi::core::GpuFrame;
+using ghostdmi::core::PixelFormat;
+using ghostdmi::fakes::SyntheticAudioCapture;
+using ghostdmi::fakes::SyntheticVideoCapture;
 
 struct DecCtxDeleter {
     void operator()(AVCodecContext* c) const noexcept { avcodec_free_context(&c); }

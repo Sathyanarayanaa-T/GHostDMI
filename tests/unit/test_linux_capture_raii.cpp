@@ -13,7 +13,7 @@
 
 namespace {
 
-using namespace llgss::platform::linux_cap;
+using namespace ghostdmi::platform::linux_cap;
 
 int CountOpenFds() {
     DIR* dir = ::opendir("/proc/self/fd");
@@ -61,7 +61,7 @@ TEST(LinuxCaptureRaiiTest, UninitializedCapturesStopSafelyAndAcquireReturnsFalse
     PipeWireVideoCapture video;
     video.Stop();
     video.Stop();
-    llgss::core::GpuFrame vframe;
+    ghostdmi::core::GpuFrame vframe;
     EXPECT_FALSE(video.AcquireFrame(vframe, 10));
     EXPECT_TRUE(video.NotifyDmaBufEncoderFailure(0x0ULL, "unsupported"));
     EXPECT_EQ(video.FallbackSnapshot().mode, CaptureMemoryMode::kShm);
@@ -69,7 +69,7 @@ TEST(LinuxCaptureRaiiTest, UninitializedCapturesStopSafelyAndAcquireReturnsFalse
     PipeWireAudioCapture audio;
     audio.Stop();
     audio.Stop();
-    llgss::core::AudioFrame aframe;
+    ghostdmi::core::AudioFrame aframe;
     EXPECT_FALSE(audio.AcquireFrame(aframe, 10));
 
     XdgPortalSession portal;
@@ -83,7 +83,7 @@ TEST(LinuxCaptureRaiiTest, PortalOpenFailsGracefullyWithoutSessionBus) {
     std::string saved = old_bus != nullptr ? old_bus : "";
     const bool had_bus = old_bus != nullptr;
 
-    ::setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/llgss-no-bus", 1);
+    ::setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/ghostdmi-no-bus", 1);
 
     XdgPortalSession portal;
     PortalSessionOptions opts;

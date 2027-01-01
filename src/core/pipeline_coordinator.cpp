@@ -5,7 +5,7 @@
 
 #include "core/clock.hpp"
 
-namespace llgss::core {
+namespace ghostdmi::core {
 
 void PipelineCoordinator::WakeSignal::Notify() {
     {
@@ -426,4 +426,4 @@ void PipelineCoordinator::ResetQueuesAndCounters() {
     encoder_reinit_count_.store(0, std::memory_order_release);
 }
 
-} // namespace llgss::core
+} // namespace ghostdmi::core

@@ -12,7 +12,7 @@
 struct sd_bus;
 struct sd_bus_slot;
 
-namespace llgss::platform::linux_cap {
+namespace ghostdmi::platform::linux_cap {
 
 struct PortalSessionOptions {
     core::DisplayTarget target{};
@@ -72,4 +72,4 @@ private:
     std::atomic<uint64_t> token_counter_{0};
 };
 
-} // namespace llgss::platform::linux_cap
+} // namespace ghostdmi::platform::linux_cap

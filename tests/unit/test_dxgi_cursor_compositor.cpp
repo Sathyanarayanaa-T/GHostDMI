@@ -5,7 +5,7 @@
 
 #include "platform/windows/dxgi_cursor_compositor.hpp"
 
-namespace llgss::platform::win_cap {
+namespace ghostdmi::platform::win_cap {
 namespace {
 
 std::vector<uint8_t> MakeSolidBgra(uint32_t w, uint32_t h, uint8_t b, uint8_t g, uint8_t r) {
@@ -168,4 +168,4 @@ TEST(DxgiCursorCompositorTest, ClipsSafelyAtNegativeAndOverflowEdgesAndTileOrigi
 }
 
 } // namespace
-} // namespace llgss::platform::win_cap
+} // namespace ghostdmi::platform::win_cap

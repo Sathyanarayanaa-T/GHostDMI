@@ -4,14 +4,14 @@
 
 namespace {
 
-using llgss::core::IsAllowedPeerIpv4;
-using llgss::core::IsLoopbackIpv4;
-using llgss::core::IsRfc1918Cidr;
-using llgss::core::IsRfc1918Ipv4;
-using llgss::core::NetworkConfig;
-using llgss::core::NetworkConfigError;
-using llgss::core::ParseIpv4;
-using llgss::core::ValidateNetworkConfig;
+using ghostdmi::core::IsAllowedPeerIpv4;
+using ghostdmi::core::IsLoopbackIpv4;
+using ghostdmi::core::IsRfc1918Cidr;
+using ghostdmi::core::IsRfc1918Ipv4;
+using ghostdmi::core::NetworkConfig;
+using ghostdmi::core::NetworkConfigError;
+using ghostdmi::core::ParseIpv4;
+using ghostdmi::core::ValidateNetworkConfig;
 
 TEST(NetworkConfigTest, DefaultsMatchSecuritySpec) {
     constexpr NetworkConfig cfg{};

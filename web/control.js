@@ -2,7 +2,7 @@
   "use strict";
 
   const CSRF_TOKEN =
-    document.querySelector('meta[name="llgss-csrf"]')?.getAttribute("content") || "";
+    document.querySelector('meta[name="ghostdmi-csrf"]')?.getAttribute("content") || "";
 
   const DEFAULT_CONFIG = {
     synthetic: false,
@@ -204,7 +204,7 @@
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-LLGSS-Token": CSRF_TOKEN,
+        "X-GHostDMI-Token": CSRF_TOKEN,
       },
       body: JSON.stringify(payload || {}),
       cache: "no-store",
@@ -768,7 +768,7 @@
       els.statusGlyph.textContent = "!";
       els.statusText.textContent = "Disconnected";
       els.stateDescription.textContent =
-        "Lost connection to the local LLGSS host daemon. Restart llgss --ui and reload this page.";
+        "Lost connection to the local GHostDMI host daemon. Restart ghostdmi --ui and reload this page.";
     }
   }
 
@@ -778,7 +778,7 @@
       renderDisplays(data);
     } catch (err) {
       els.displayContent.innerHTML =
-        '<div class="inline-callout callout-warn">Could not query displays. Make sure llgss is still running locally.</div>';
+        '<div class="inline-callout callout-warn">Could not query displays. Make sure ghostdmi is still running locally.</div>';
     }
   }
 
@@ -789,7 +789,7 @@
     if (fw.managed_active) {
       els.firewallBadge.className = "badge badge-sage";
       els.firewallGlyph.textContent = "●";
-      els.firewallStatusText.textContent = "Open (LLGSS-MANAGED)";
+      els.firewallStatusText.textContent = "Open (GHOSTDMI-MANAGED)";
     } else if (fw.backend === "ufw" && fw.available) {
       els.firewallBadge.className = fw.needs_allow_non_lan && els.lanOnly.checked
         ? "badge badge-warn"
@@ -891,7 +891,7 @@
   }
 
   async function handleCloseFirewall() {
-    showToast("Removing LLGSS-MANAGED firewall rules…");
+    showToast("Removing GHOSTDMI-MANAGED firewall rules…");
     const { data } = await apiPost("/api/firewall/close", {});
     if (!data.ok) {
       showError("Could not close firewall rules", data.message || "Authentication failed or cancelled.");

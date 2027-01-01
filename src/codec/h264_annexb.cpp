@@ -4,7 +4,7 @@
 #include <cctype>
 #include <optional>
 
-namespace llgss::codec {
+namespace ghostdmi::codec {
 namespace {
 
 constexpr char kHexDigits[] = "0123456789abcdef";
@@ -357,4 +357,4 @@ AccessUnitSummary InspectAccessUnit(std::span<const uint8_t> annexb_data) {
     return summary;
 }
 
-} // namespace llgss::codec
+} // namespace ghostdmi::codec

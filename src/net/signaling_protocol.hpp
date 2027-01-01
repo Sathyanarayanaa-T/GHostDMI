@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-namespace llgss::net {
+namespace ghostdmi::net {
 
 inline constexpr std::size_t kMaxSignalingMessageBytes = 64U * 1024U; // 64 KiB
 
@@ -130,4 +130,4 @@ private:
     uint64_t keyframe_requests_ = 0;
 };
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

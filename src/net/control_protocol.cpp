@@ -10,7 +10,7 @@
 
 #include "net/sdp_profile.hpp"
 
-namespace llgss::net {
+namespace ghostdmi::net {
 namespace {
 
 void SkipWs(std::string_view s, std::size_t& pos) noexcept {
@@ -551,7 +551,7 @@ std::string SerializeControlFirewallJson(const ControlFirewallStatus& fw) {
 }
 
 std::string InjectCsrfToken(std::string_view html_template, std::string_view csrf_token) {
-    static constexpr std::string_view kPlaceholder = "__LLGSS_CSRF_TOKEN__";
+    static constexpr std::string_view kPlaceholder = "__GHOSTDMI_CSRF_TOKEN__";
     std::string out(html_template);
     std::size_t pos = 0;
     while ((pos = out.find(kPlaceholder, pos)) != std::string::npos) {
@@ -561,4 +561,4 @@ std::string InjectCsrfToken(std::string_view html_template, std::string_view csr
     return out;
 }
 
-} // namespace llgss::net
+} // namespace ghostdmi::net

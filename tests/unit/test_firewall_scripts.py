@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit verification for scripts/linux/llgss-firewall.sh and run-with-firewall.sh.
+"""Unit verification for scripts/linux/ghostdmi-firewall.sh and run-with-firewall.sh.
 
 Runs purely with `bash -n` and `--dry-run` (no root, no ufw modification, no network).
 """
@@ -42,7 +42,7 @@ def main() -> int:
         return 77
 
     scripts_dir = Path(args.scripts_dir)
-    fw = str(scripts_dir / "llgss-firewall.sh")
+    fw = str(scripts_dir / "ghostdmi-firewall.sh")
     wrapper = str(scripts_dir / "run-with-firewall.sh")
 
     # 1. Syntax checks.
@@ -50,7 +50,7 @@ def main() -> int:
         res = run([bash, "-n", path])
         assert_eq(res.returncode, 0, f"bash -n failed for {path}: {res.stderr}")
 
-    # 2. Multi-subnet RFC1918 dry-run emits 3 rules per subnet tagged LLGSS-MANAGED.
+    # 2. Multi-subnet RFC1918 dry-run emits 3 rules per subnet tagged GHOSTDMI-MANAGED.
     res = run([
         bash, fw, "up",
         "--subnet", "192.168.1.0/24",
@@ -63,7 +63,7 @@ def main() -> int:
     assert_eq(res.returncode, 0, f"multi-subnet up failed: {res.stderr}")
     lines = [ln for ln in res.stdout.splitlines() if ln.startswith("[dry-run] ufw allow")]
     assert_eq(len(lines), 6, f"expected 6 ufw allow lines, got: {lines}")
-    assert_true(all("LLGSS-MANAGED" in ln for ln in lines), "all rules must carry LLGSS-MANAGED tag")
+    assert_true(all("GHOSTDMI-MANAGED" in ln for ln in lines), "all rules must carry GHOSTDMI-MANAGED tag")
     assert_true(any("192.168.1.0/24" in ln and "8080" in ln for ln in lines), "missing 192.168.1.0/24 HTTP rule")
     assert_true(any("10.20.30.0/24" in ln and "50000:50031" in ln for ln in lines), "missing 10.20.30.0/24 UDP rule")
 
@@ -83,16 +83,16 @@ def main() -> int:
     res = run([bash, fw, "up", "--subnet", "192.168.1.0/24", "--http-port", "8080", "--https-port", "8080", "--dry-run"])
     assert_true(res.returncode != 0, "identical http/https ports must be rejected")
 
-    # 6. `down --dry-run` deletes ONLY exact `# LLGSS-MANAGED` tags in descending order.
+    # 6. `down --dry-run` deletes ONLY exact `# GHOSTDMI-MANAGED` tags in descending order.
     mock_status = "\n".join([
         "Status: active",
         "[ 1] 22/tcp ALLOW IN Anywhere # SSH",
-        "[ 2] 8080/tcp ALLOW IN 192.168.1.0/24 # LLGSS-MANAGED",
-        "[ 3] 9999/tcp ALLOW IN Anywhere # LLGSS-MANAGED2",
-        "[ 4] 8443/tcp ALLOW IN 192.168.1.0/24 # LLGSS-MANAGED",
-        "[10] 50000:50031/udp ALLOW IN 192.168.1.0/24 # LLGSS-MANAGED",
+        "[ 2] 8080/tcp ALLOW IN 192.168.1.0/24 # GHOSTDMI-MANAGED",
+        "[ 3] 9999/tcp ALLOW IN Anywhere # GHOSTDMI-MANAGED2",
+        "[ 4] 8443/tcp ALLOW IN 192.168.1.0/24 # GHOSTDMI-MANAGED",
+        "[10] 50000:50031/udp ALLOW IN 192.168.1.0/24 # GHOSTDMI-MANAGED",
     ])
-    res = run([bash, fw, "down", "--dry-run"], env={"LLGSS_MOCK_UFW_STATUS": mock_status})
+    res = run([bash, fw, "down", "--dry-run"], env={"GHOSTDMI_MOCK_UFW_STATUS": mock_status})
     assert_eq(res.returncode, 0, f"down dry-run failed: {res.stderr}")
     del_lines = [ln.strip() for ln in res.stdout.splitlines() if "delete" in ln]
     assert_eq(
@@ -123,7 +123,7 @@ def main() -> int:
     assert_true("port 18443" in res.stdout, f"missing synced HTTPS port 18443: {res.stdout}")
     assert_true("port 51000:51015" in res.stdout, f"missing synced UDP range: {res.stdout}")
     assert_true("[dry-run] exec /bin/true" in res.stdout, f"missing exec line: {res.stdout}")
-    assert_true("select exact comment '# LLGSS-MANAGED'" in res.stdout, f"missing cleanup down: {res.stdout}")
+    assert_true("select exact comment '# GHOSTDMI-MANAGED'" in res.stdout, f"missing cleanup down: {res.stdout}")
 
     # 8. Busy-port fallback keeps ufw and daemon args synchronized.
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as busy_sock:
@@ -145,7 +145,7 @@ def main() -> int:
         # Extract fallback port and verify it matches exec line.
         marker = f"HTTP port {busy_port} is busy; using port "
         fallback_port = res.stdout.split(marker, 1)[1].splitlines()[0].strip()
-        assert_true(f"port {fallback_port} comment LLGSS-MANAGED" in res.stdout,
+        assert_true(f"port {fallback_port} comment GHOSTDMI-MANAGED" in res.stdout,
                     f"ufw did not receive fallback port {fallback_port}: {res.stdout}")
         assert_true(f"--http-port {fallback_port}" in res.stdout,
                     f"daemon exec did not receive fallback port {fallback_port}: {res.stdout}")

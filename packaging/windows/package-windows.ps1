@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Package LLGSS into a self-contained portable Windows x64 ZIP with SHA-256 checksum.
+    Package GHostDMI into a self-contained portable Windows x64 ZIP with SHA-256 checksum.
 
 .DESCRIPTION
-    Stages llgss.exe, web/, README.md (and LICENSE if present), plus required
+    Stages ghostdmi.exe, web/, README.md (and LICENSE if present), plus required
     runtime DLLs from -DllDir or vcpkg. Explicitly refuses to bundle proprietary
     NVIDIA driver DLLs (nvcuda.dll, nvEncodeAPI64.dll, nvEncodeAPI.dll, nvcuvid.dll).
 
@@ -36,7 +36,7 @@ if (-not [System.IO.Path]::IsPathRooted($OutDir)) {
 
 if ([string]::IsNullOrWhiteSpace($Version)) {
     $CMakeText = Get-Content -Path (Join-Path $RepoRoot "CMakeLists.txt") -Raw
-    if ($CMakeText -match '(?s)project\(llgss\s+.*?VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
+    if ($CMakeText -match '(?s)project\(ghostdmi\s+.*?VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
         $Version = $Matches[1]
     } else {
         $Version = "0.1.0"
@@ -51,9 +51,9 @@ if ($Build) {
     }
 }
 
-$ExePath = Join-Path $BuildDir "llgss.exe"
+$ExePath = Join-Path $BuildDir "ghostdmi.exe"
 if (-not (Test-Path -Path $ExePath -PathType Leaf)) {
-    throw "Missing llgss.exe at '$ExePath'. Build windows-msvc-release first or pass -BuildDir / -Build."
+    throw "Missing ghostdmi.exe at '$ExePath'. Build windows-msvc-release first or pass -BuildDir / -Build."
 }
 
 $WebSrc = Join-Path $RepoRoot "web"
@@ -87,8 +87,8 @@ if ([string]::IsNullOrWhiteSpace($DllDir)) {
     }
 }
 
-$PackageName = "llgss-$Version-windows-x64"
-$StageRoot = Join-Path $env:TEMP "llgss-win-stage-$PID"
+$PackageName = "ghostdmi-$Version-windows-x64"
+$StageRoot = Join-Path $env:TEMP "ghostdmi-win-stage-$PID"
 $StageDir = Join-Path $StageRoot $PackageName
 
 if (Test-Path -Path $StageRoot) {
@@ -100,7 +100,7 @@ try {
     New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 
     Write-Host "[package-windows] Staging portable bundle at $StageDir"
-    Copy-Item -Path $ExePath -Destination (Join-Path $StageDir "llgss.exe") -Force
+    Copy-Item -Path $ExePath -Destination (Join-Path $StageDir "ghostdmi.exe") -Force
     Copy-Item -Path $WebSrc -Destination (Join-Path $StageDir "web") -Recurse -Force
     Copy-Item -Path (Join-Path $RepoRoot "README.md") -Destination (Join-Path $StageDir "README.md") -Force
 
@@ -113,7 +113,7 @@ try {
         Copy-Item -Path $ShortcutHelper -Destination (Join-Path $StageDir "Install-Shortcut.ps1") -Force
     }
 
-    # Copy any runtime DLLs already placed beside llgss.exe.
+    # Copy any runtime DLLs already placed beside ghostdmi.exe.
     Get-ChildItem -Path $BuildDir -Filter "*.dll" -File -ErrorAction SilentlyContinue | ForEach-Object {
         $Lower = $_.Name.ToLowerInvariant()
         if ($ForbiddenDllPatterns -contains $Lower) {
@@ -138,8 +138,8 @@ try {
     }
 
     # Verify required staged layout.
-    if (-not (Test-Path -Path (Join-Path $StageDir "llgss.exe") -PathType Leaf)) {
-        throw "Staged llgss.exe missing."
+    if (-not (Test-Path -Path (Join-Path $StageDir "ghostdmi.exe") -PathType Leaf)) {
+        throw "Staged ghostdmi.exe missing."
     }
     if (-not (Test-Path -Path (Join-Path $StageDir "web\index.html") -PathType Leaf)) {
         throw "Staged web\index.html missing."
@@ -156,10 +156,10 @@ try {
     # If dumpbin.exe is available (VS Developer PowerShell), verify PE import table.
     $Dumpbin = Get-Command "dumpbin.exe" -ErrorAction SilentlyContinue
     if ($Dumpbin) {
-        $Deps = (& $Dumpbin.Source /dependents (Join-Path $StageDir "llgss.exe") 2>&1) | Out-String
+        $Deps = (& $Dumpbin.Source /dependents (Join-Path $StageDir "ghostdmi.exe") 2>&1) | Out-String
         foreach ($Bad in $ForbiddenDllPatterns) {
             if ($Deps -imatch [regex]::Escape($Bad)) {
-                throw "Forbidden hard-linked proprietary GPU DLL '$Bad' found in PE imports of llgss.exe"
+                throw "Forbidden hard-linked proprietary GPU DLL '$Bad' found in PE imports of ghostdmi.exe"
             }
         }
         Write-Host "[package-windows] dumpbin import audit passed: no forbidden GPU DLLs."
@@ -170,7 +170,7 @@ try {
     if (-not $SkipRuntimeDllCheck) {
         $DllCount = (Get-ChildItem -Path $StageDir -Filter "*.dll" -File).Count
         if ($DllCount -eq 0) {
-            Write-Warning "No runtime DLLs were staged. Pass -DllDir <vcpkg>\installed\x64-windows\bin unless llgss.exe is statically linked."
+            Write-Warning "No runtime DLLs were staged. Pass -DllDir <vcpkg>\installed\x64-windows\bin unless ghostdmi.exe is statically linked."
         } else {
             Write-Host "[package-windows] Staged $DllCount runtime DLL(s)."
         }
