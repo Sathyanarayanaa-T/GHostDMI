@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 430" width="1120" height="430" role="img" aria-labelledby="title desc">
+  <title id="title">LLGSS Single-Frame Pipeline: Capture to TV</title>
+  <desc id="desc">Diagram following one 1080p60 video frame from desktop capture through color conversion, H.264 encode, RTP packetization, LAN transit, TV jitter buffer and decode, to display scanout, showing copy points, SPSC drop queues, and target versus measured timing.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.5; }
+      .heading { font: 700 18px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #0f172a; }
+      .sub { font: 400 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #475569; }
+      .zone { font: 700 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #334155; letter-spacing: 0.06em; }
+      .card { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.5; }
+      .card-title { font: 700 13px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #0f172a; }
+      .card-body { font: 400 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #334155; }
+      .time-target { font: 600 10.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #0369a1; }
+      .time-meas { font: 600 10.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #b45309; }
+      .badge-zero { fill: #dcfce7; stroke: #16a34a; stroke-width: 1; }
+      .badge-zero-txt { font: 700 9.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #166534; }
+      .badge-copy { fill: #fee2e2; stroke: #dc2626; stroke-width: 1; }
+      .badge-copy-txt { font: 700 9.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #991b1b; }
+      .badge-drop { fill: #fef3c7; stroke: #d97706; stroke-width: 1; }
+      .badge-drop-txt { font: 700 9px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #92400e; }
+      .line { stroke: #475569; stroke-width: 2; fill: none; }
+      .zone-host { fill: #eff6ff; stroke: #93c5fd; stroke-width: 1.2; stroke-dasharray: 5 4; }
+      .zone-lan { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1.2; stroke-dasharray: 5 4; }
+      .zone-tv { fill: #f0fdf4; stroke: #86efac; stroke-width: 1.2; stroke-dasharray: 5 4; }
+      .summary { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.2; }
+      .legend-txt { font: 500 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #334155; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="1" y="1" width="1118" height="428" rx="14"/>
+
+  <text class="heading" x="28" y="36">One Video Frame: Capture to LG webOS TV (1080p @ 60 FPS)</text>
+  <text class="sub" x="28" y="56">Arrows show frame flow. Badges mark memory copies vs zero-copy paths and drop-oldest SPSC ring buffers (depth 1-2).</text>
+
+  <!-- Zones -->
+  <rect class="zone-host" x="22" y="76" width="600" height="232" rx="10"/>
+  <text class="zone" x="36" y="96">HOST PC (LINUX OR WINDOWS, VIEW ONLY IN V1)</text>
+
+  <rect class="zone-lan" x="638" y="76" width="136" height="232" rx="10"/>
+  <text class="zone" x="652" y="96">LAN (UDP/SRTP)</text>
+
+  <rect class="zone-tv" x="790" y="76" width="308" height="232" rx="10"/>
+  <text class="zone" x="804" y="96">LG WEBOS TV / BROWSER</text>
+
+  <!-- Stage 1: Capture -->
+  <rect class="card" x="34" y="114" width="128" height="148" rx="8"/>
+  <text class="card-title" x="46" y="136">1. Capture</text>
+  <text class="card-body" x="46" y="155">Linux: Portal +</text>
+  <text class="card-body" x="46" y="170">PipeWire</text>
+  <text class="card-body" x="46" y="188">Win: DXGI</text>
+  <text class="card-body" x="46" y="203">Desktop Dup.</text>
+  <rect class="badge-zero" x="44" y="213" width="108" height="18" rx="9"/>
+  <text class="badge-zero-txt" x="56" y="225">DMA-BUF / D3D11</text>
+  <text class="time-target" x="44" y="244">Goal: 1.0-2.0 ms</text>
+  <text class="time-meas" x="44" y="257">Wall: ~16.7 ms*</text>
+
+  <!-- Arrow + SPSC 1 -->
+  <line class="line" x1="162" y1="184" x2="184" y2="184" marker-end="url(#arrow)"/>
+  <rect class="badge-drop" x="150" y="271" width="52" height="24" rx="5"/>
+  <text class="badge-drop-txt" x="157" y="282">SPSC</text>
+  <text class="badge-drop-txt" x="155" y="292">drop old</text>
+  <line x1="173" y1="184" x2="173" y2="271" stroke="#d97706" stroke-width="1.2" stroke-dasharray="3 2"/>
+
+  <!-- Stage 2: Convert -->
+  <rect class="card" x="184" y="114" width="128" height="148" rx="8"/>
+  <text class="card-title" x="196" y="136">2. RGB -&gt; NV12</text>
+  <text class="card-body" x="196" y="155">VA-API / matching</text>
+  <text class="card-body" x="196" y="170">D3D11 stay in</text>
+  <text class="card-body" x="196" y="185">VRAM.</text>
+  <text class="card-body" x="196" y="201">NVENC / dual-GPU</text>
+  <rect class="badge-copy" x="194" y="213" width="108" height="18" rx="9"/>
+  <text class="badge-copy-txt" x="206" y="225">CPU SHM COPY</text>
+  <text class="time-target" x="194" y="244">Goal: 0.5-1.5 ms</text>
+  <text class="time-meas" x="194" y="257">SHM path today</text>
+
+  <!-- Arrow 2 -->
+  <line class="line" x1="312" y1="184" x2="334" y2="184" marker-end="url(#arrow)"/>
+
+  <!-- Stage 3: Encode -->
+  <rect class="card" x="334" y="114" width="130" height="148" rx="8"/>
+  <text class="card-title" x="346" y="136">3. H.264 Encode</text>
+  <text class="card-body" x="346" y="155">NVENC / VA-API /</text>
+  <text class="card-body" x="346" y="170">AMF / QSV / x264</text>
+  <text class="card-body" x="346" y="188">0 B-frames, CBR</text>
+  <text class="card-body" x="346" y="203">15-20 Mbps, PLI</text>
+  <rect class="badge-copy" x="344" y="213" width="110" height="18" rx="9"/>
+  <text class="badge-copy-txt" x="353" y="225">BITSTREAM OUT</text>
+  <text class="time-target" x="344" y="244">Goal: 3.0-6.0 ms</text>
+  <text class="time-meas" x="344" y="257">3.1-3.6 ms HIL**</text>
+
+  <!-- Arrow + SPSC 2 -->
+  <line class="line" x1="464" y1="184" x2="486" y2="184" marker-end="url(#arrow)"/>
+  <rect class="badge-drop" x="452" y="271" width="52" height="24" rx="5"/>
+  <text class="badge-drop-txt" x="459" y="282">SPSC</text>
+  <text class="badge-drop-txt" x="457" y="292">drop old</text>
+  <line x1="475" y1="184" x2="475" y2="271" stroke="#d97706" stroke-width="1.2" stroke-dasharray="3 2"/>
+
+  <!-- Stage 4: Packetize -->
+  <rect class="card" x="486" y="114" width="124" height="148" rx="8"/>
+  <text class="card-title" x="498" y="136">4. Packetize</text>
+  <text class="card-body" x="498" y="155">libdatachannel</text>
+  <text class="card-body" x="498" y="170">RTP + SRTP</text>
+  <text class="card-body" x="498" y="188">Audio: Opus 48k</text>
+  <text class="card-body" x="498" y="203">128 kbps, 10 ms</text>
+  <rect class="badge-zero" x="496" y="213" width="104" height="18" rx="9"/>
+  <text class="badge-zero-txt" x="506" y="225">UDP 50000-50031</text>
+  <text class="time-target" x="496" y="244">Goal: &lt;1 ms pkt</text>
+  <text class="time-meas" x="496" y="257">Meas: sub-ms</text>
+
+  <!-- Arrow 4 -> LAN -->
+  <line class="line" x1="610" y1="184" x2="648" y2="184" marker-end="url(#arrow)"/>
+
+  <!-- Stage 5: LAN -->
+  <rect class="card" x="648" y="114" width="116" height="148" rx="8"/>
+  <text class="card-title" x="660" y="136">5. LAN Transit</text>
+  <text class="card-body" x="660" y="155">Wired Ethernet</text>
+  <text class="card-body" x="660" y="170">preferred.</text>
+  <text class="card-body" x="660" y="188">Wi-Fi contention</text>
+  <text class="card-body" x="660" y="203">adds jitter.</text>
+  <rect class="badge-zero" x="658" y="213" width="96" height="18" rx="9"/>
+  <text class="badge-zero-txt" x="668" y="225">LAN ONLY (NO TURN)</text>
+  <text class="time-target" x="658" y="244">Goal: 1.0-3.0 ms</text>
+  <text class="time-meas" x="658" y="257">RTT varies</text>
+
+  <!-- Arrow LAN -> TV -->
+  <line class="line" x1="764" y1="184" x2="802" y2="184" marker-end="url(#arrow)"/>
+
+  <!-- Stage 6: Jitter + Decode -->
+  <rect class="card" x="802" y="114" width="136" height="148" rx="8"/>
+  <text class="card-title" x="814" y="136">6. Jitter + Decode</text>
+  <text class="card-body" x="814" y="155">WebRTC jitter</text>
+  <text class="card-body" x="814" y="170">buffer (hint = 0)</text>
+  <text class="card-body" x="814" y="188">TV HW H.264</text>
+  <text class="card-body" x="814" y="203">decode + Opus</text>
+  <rect class="badge-copy" x="812" y="213" width="116" height="18" rx="9"/>
+  <text class="badge-copy-txt" x="822" y="225">TV BUFFERING</text>
+  <text class="time-target" x="812" y="244">Goal: 10.0-16.0 ms</text>
+  <text class="time-meas" x="812" y="257">TV-dependent</text>
+
+  <!-- Arrow 6 -> 7 -->
+  <line class="line" x1="938" y1="184" x2="956" y2="184" marker-end="url(#arrow)"/>
+
+  <!-- Stage 7: Scanout -->
+  <rect class="card" x="956" y="114" width="130" height="148" rx="8"/>
+  <text class="card-title" x="968" y="136">7. TV Scanout</text>
+  <text class="card-body" x="968" y="155">Enable Game</text>
+  <text class="card-body" x="968" y="170">Mode to bypass</text>
+  <text class="card-body" x="968" y="185">extra panel</text>
+  <text class="card-body" x="968" y="200">processing.</text>
+  <rect class="badge-zero" x="966" y="213" width="110" height="18" rx="9"/>
+  <text class="badge-zero-txt" x="977" y="225">GAME MODE ON</text>
+  <text class="time-target" x="966" y="244">Goal: 8.0-12.0 ms</text>
+  <text class="time-meas" x="966" y="257">Not isolated</text>
+
+  <!-- Feedback PLI arrow -->
+  <path d="M 870 114 L 870 103 L 399 103 L 399 114" fill="none" stroke="#6366f1" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+  <text x="530" y="99" style="font: 600 9.5px system-ui, sans-serif; fill: #4338ca;">RTCP PLI / NACK -&gt; IDR keyframe on packet loss</text>
+
+  <!-- Summary bar -->
+  <rect class="summary" x="22" y="324" width="1076" height="86" rx="10"/>
+  <text x="38" y="350" style="font: 700 13.5px system-ui, -apple-system, sans-serif; fill: #0f172a;">End-to-End Glass-to-Glass Latency</text>
+  <rect x="300" y="335" width="218" height="24" rx="12" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.2"/>
+  <text x="314" y="351" style="font: 700 12px system-ui, sans-serif; fill: #0369a1;">Target goal: 23.5 - 40.5 ms</text>
+  <rect x="532" y="335" width="268" height="24" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="1.2"/>
+  <text x="546" y="351" style="font: 700 12px system-ui, sans-serif; fill: #92400e;">Observed today: ~100 - 150 ms</text>
+
+  <!-- Legend -->
+  <rect class="badge-zero" x="38" y="374" width="16" height="14" rx="4"/>
+  <text class="legend-txt" x="60" y="385">Zero-copy / direct path</text>
+  <rect class="badge-copy" x="210" y="374" width="16" height="14" rx="4"/>
+  <text class="legend-txt" x="232" y="385">Copy / buffer boundary (latency risk)</text>
+  <rect class="badge-drop" x="462" y="374" width="16" height="14" rx="4"/>
+  <text class="legend-txt" x="484" y="385">Drop-oldest SPSC ring buffer (depth 1-2)</text>
+  <text class="sub" x="38" y="402" style="font-size: 10px;">* PipeWire AcquireFrame wall time currently includes the ~16.7 ms 60 Hz vsync wait. ** Standalone h264_nvenc HIL (p50/p95/p99: 3.08/3.47/3.57 ms); ~9-12 ms under SHM + co-located Chromium decode.</text>
+</svg>
