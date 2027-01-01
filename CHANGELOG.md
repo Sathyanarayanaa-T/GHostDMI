@@ -6,8 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.1] - 2027-01-01
+
+*First release published under the **GHostDMI** name (`ghostdmi-1.0.1-x86_64.AppImage`, `ghostdmi-1.0.1-windows-x64.zip`, `SHA256SUMS.txt`).*
+
 ### Changed
 - Renamed project, C++ namespaces, CMake targets, binary (`ghostdmi`), scripts, packaging metadata, docs, and design doc PDFs from **LLGSS** to **GHostDMI** (tagline: **Possess your TV.**). Repository and GitHub Pages URLs updated to `Sathyanarayanaa-T/GHostDMI` and `https://sathyanarayanaa-t.github.io/GHostDMI/`.
+- Redesigned the loopback Host Control UI (`web/control.html`, `web/control.css`, `web/control.js`) into a 2-column responsive desktop-utility layout with 4 views (`Overview`, `Display & Quality`, `Network & Access`, `Advanced`), Light & Neutral Graphite Dark themes, floating dirty-state save bar, custom accessible toggles/segmented controls/range slider, conditional inputs (`Custom` resolution/FPS, audio device, pairing token), collapsed `Encoding Details` drawer, promoted `Viewer Security & Pairing`, and Help dialog.
+- Replaced placeholder SVG logos with the GHostDMI PNG/ICO assets across `web/`, `docs/`, `README.md`, Linux AppImage/Flatpak packaging, and Windows EXE/shortcut packaging (`packaging/windows/ghostdmi.rc`, `Install-Shortcut.ps1`, `package-windows.ps1`).
 - Migrated all GitHub Actions across `ci.yml`, `release.yml`, and `docs.yml` to latest stable Node 24 (or composite) releases pinned by full 40-char commit SHA; replaced third-party `ilammy/msvc-dev-cmd` with a built-in PowerShell `vswhere.exe` + `vcvars64.bat` step.
 - Hardened `release.yml` to run the full CI suite via `workflow_call` before building/publishing, reject invalid tags/missing versions on non-dry-run dispatches, and pin `linuxdeploy` (`1-alpha-20251107-1`) with SHA-256 verification.
 - Updated `docs.yml` to pin `mkdocs-material==9.8.3` and run `mkdocs build --strict` on pull requests.
@@ -34,5 +40,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Windows stability & UX (PR #9):** Host H.264 profile override handling, `Stop()` race fix, `EAGAIN` fallback log spam, virtual/VPN adapter filtering (displaying up to 2 LAN/Wi-Fi IPs Ethernet-first), zero-arg `--ui` launch, and native Windows UAC firewall prompt.
 - **Test stability (PR #10):** Waited for keyframe emission in `EncodedPacketDropRequestsKeyframe`.
 
-[Unreleased]: https://github.com/Sathyanarayanaa-T/GHostDMI/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Sathyanarayanaa-T/GHostDMI/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/Sathyanarayanaa-T/GHostDMI/compare/v0.1.0...v1.0.1
 [0.1.0]: https://github.com/Sathyanarayanaa-T/GHostDMI/releases/tag/v0.1.0

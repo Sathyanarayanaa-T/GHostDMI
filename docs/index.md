@@ -5,6 +5,7 @@ hide:
 ---
 
 <div class="ghd-hero" markdown="0">
+  <img class="ghd-hero-logo" src="assets/ghostdmi.png" alt="GHostDMI logo" width="96" height="96">
   <a class="ghd-pill" href="how-it-works/">
     v0.1.0 &middot; Open Source &middot; LAN WebRTC &middot; View only in v1 &rarr;
   </a>

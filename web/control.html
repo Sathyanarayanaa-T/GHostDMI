@@ -1,506 +1,920 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="ghostdmi-csrf" content="__GHOSTDMI_CSRF_TOKEN__">
   <title>GHostDMI Host Control</title>
-  <link rel="icon" type="image/svg+xml" href="/control-icon.svg">
+  <link rel="icon" type="image/png" href="/ghostdmi-logo.png">
   <link rel="stylesheet" href="/control.css">
 </head>
+
 <body>
   <a class="skip-link" href="#main-content">Skip to main controls</a>
 
-  <header class="topbar" role="banner">
-    <div class="topbar-inner">
-      <div class="brand">
-        <img src="/control-icon.svg" alt="" width="32" height="32" class="brand-icon">
-        <div>
-          <h1 class="brand-title">GHostDMI Host Control</h1>
-          <p class="brand-subtitle">Local game streaming settings &amp; status (loopback only)</p>
-        </div>
-      </div>
-
-      <div class="topbar-status">
-        <span id="statusBadge" class="badge badge-neutral" role="status" aria-live="polite">
-          <span id="statusGlyph" class="badge-glyph" aria-hidden="true">■</span>
-          <span id="statusText">Stopped</span>
-        </span>
-        <span id="platformBadge" class="badge badge-info">
-          <span aria-hidden="true">●</span>
-          <span id="platformText">Loading…</span>
-        </span>
-      </div>
-    </div>
-  </header>
-
-  <main id="main-content" class="container" tabindex="-1">
-    <!-- Plain-language error / recovery banner -->
-    <div id="errorBanner" class="banner banner-error" role="alert" hidden>
-      <div class="banner-body">
-        <span class="banner-glyph" aria-hidden="true">!</span>
-        <div>
-          <strong id="errorTitle">Unable to complete action</strong>
-          <p id="errorMessage"></p>
-        </div>
-      </div>
-      <button id="dismissErrorBtn" type="button" class="btn btn-subtle btn-compact" aria-label="Dismiss error message">Dismiss</button>
-    </div>
-
-    <!-- Primary stream action & viewer links -->
-    <section class="card card-hero" aria-labelledby="stream-control-heading">
-      <div class="hero-row">
-        <div>
-          <h2 id="stream-control-heading">Stream Control</h2>
-          <p id="stateDescription" class="muted">
-            Choose a screen and settings below, then press Start Streaming. Nothing leaves your PC until you start.
-          </p>
-        </div>
-        <div class="hero-actions">
-          <button id="primaryToggleBtn" type="button" class="btn btn-primary btn-lg" aria-describedby="shortcutHint">
-            <span id="primaryBtnGlyph" aria-hidden="true">▶</span>
-            <span id="primaryBtnText">Start Streaming</span>
-          </button>
-          <span id="shortcutHint" class="field-help">Shortcut: <kbd>Alt</kbd>+<kbd>S</kbd></span>
-        </div>
-      </div>
-
-      <div id="viewerLinksPanel" class="links-panel" hidden>
-        <h3 class="subheading">Open on your LG TV or browser</h3>
-        <div id="pairingTokenRow" class="url-row firewall-subnets" hidden>
-          <div>
-            <div class="field-help">Pairing token (already included in URLs below)</div>
-            <code id="activePairingToken" class="url-row-link"></code>
+  <div class="app-shell">
+    <!-- Left Sidebar (collapses to top bar below 860px) -->
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-top">
+        <div class="brand">
+          <img src="/ghostdmi-logo.png" alt="GHostDMI" width="28" height="28" class="brand-icon">
+          <div class="brand-text">
+            <span class="brand-name">GHostDMI</span>
+            <span id="platformText" class="brand-os">Loading…</span>
           </div>
-          <button id="copyPairingTokenBtn" type="button" class="btn btn-secondary btn-compact">Copy Token</button>
-        </div>
-        <div id="viewerUrlsList" class="url-list"></div>
-        <div class="inline-actions">
-          <button id="keyframeBtn" type="button" class="btn btn-secondary">
-            <span aria-hidden="true">↻</span> Send Keyframe
-          </button>
-          <a id="openMetricsLink" class="btn btn-subtle" href="#" target="_blank" rel="noopener">
-            View Raw /metrics JSON
-          </a>
         </div>
       </div>
-    </section>
 
-    <form id="settingsForm" novalidate>
-      <!-- Screen & Audio Selection -->
-      <section class="card" aria-labelledby="source-heading">
-        <div class="section-head">
-          <div>
-            <h2 id="source-heading">Screen &amp; Audio Source</h2>
-            <p class="muted">Select what to share with your TV or browser.</p>
-          </div>
-          <button id="refreshDisplaysBtn" type="button" class="btn btn-secondary">
-            <span aria-hidden="true">⟳</span> Refresh Displays
+      <nav class="sidebar-nav" role="tablist" aria-label="Control panel sections">
+        <button type="button" class="nav-item" role="tab" id="tab-overview" aria-controls="view-overview"
+          aria-selected="true" data-view="overview">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+          <span>Overview</span>
+        </button>
+
+        <button type="button" class="nav-item" role="tab" id="tab-display" aria-controls="view-display"
+          aria-selected="false" data-view="display">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+            <path d="M8 21h8M12 17v4"></path>
+          </svg>
+          <span>Display &amp; Quality</span>
+          <span class="nav-dirty-dot" hidden aria-hidden="true"></span>
+        </button>
+
+        <button type="button" class="nav-item" role="tab" id="tab-network" aria-controls="view-network"
+          aria-selected="false" data-view="network">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <span>Network &amp; Access</span>
+          <span class="nav-dirty-dot" hidden aria-hidden="true"></span>
+        </button>
+
+        <button type="button" class="nav-item" role="tab" id="tab-advanced" aria-controls="view-advanced"
+          aria-selected="false" data-view="advanced">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"></path>
+            <path d="M1 14h6M9 8h6M17 16h6"></path>
+          </svg>
+          <span>Advanced</span>
+          <span class="nav-dirty-dot" hidden aria-hidden="true"></span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="loopback-pill" title="Settings are bound strictly to localhost and never exposed over your LAN">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>Local only · <code>127.0.0.1</code></span>
+        </div>
+
+        <div class="sidebar-footer-actions">
+          <button type="button" id="themeToggleBtn" class="footer-btn" aria-label="Toggle color theme"
+            title="Switch Light / Dark mode">
+            <svg class="icon icon-sm theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <svg class="icon icon-sm theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <span id="themeToggleLabel">Dark</span>
+          </button>
+
+          <button type="button" id="helpBtn" class="footer-btn" aria-haspopup="dialog" aria-controls="helpDialog">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"></path>
+            </svg>
+            <span>Help</span>
           </button>
         </div>
+      </div>
+    </aside>
 
-        <fieldset class="fieldset">
-          <legend class="legend">Capture Source</legend>
-          <div class="segmented" role="radiogroup" aria-label="Capture source mode">
-            <label class="segment-option">
-              <input type="radio" name="sourceMode" id="sourceLive" value="live" checked>
-              <span>Live Desktop</span>
-            </label>
-            <label class="segment-option">
-              <input type="radio" name="sourceMode" id="sourceSynthetic" value="synthetic">
-              <span>Synthetic Test Pattern</span>
-            </label>
-          </div>
-          <p id="syntheticNote" class="field-help">
-            Synthetic Test Pattern sends 1080p60 color bars and a 440 Hz tone for testing without sharing your screen.
-          </p>
-        </fieldset>
-
-        <!-- Display selection container (adapts cleanly for Windows DXGI vs Linux Portal vs Synthetic) -->
-        <div id="displaySection" class="display-section">
-          <h3 class="subheading">Display Selection</h3>
-          <div id="displayContent" aria-live="polite">
-            <p class="muted">Loading available displays…</p>
-          </div>
-        </div>
-
-        <div class="grid-2 spacer-top">
-          <div class="field">
-            <label class="toggle-row" for="audioEnabled">
-              <input type="checkbox" id="audioEnabled" checked>
-              <span class="toggle-text">
-                <strong>Stream System Audio</strong>
-                <span class="field-help">48 kHz stereo Opus low-latency audio</span>
-              </span>
-            </label>
-          </div>
-          <div class="field">
-            <label for="audioTarget">Audio Device or Node (optional)</label>
-            <input id="audioTarget" type="text" autocomplete="off"
-                   placeholder="Leave blank for default output"
-                   aria-describedby="audioTargetHelp">
-            <span id="audioTargetHelp" class="field-help">
-              Optional PipeWire node name (Linux) or WASAPI render device (Windows).
+    <!-- Main Column -->
+    <div class="main-column">
+      <!-- Sticky Top Action Header -->
+      <header class="action-header" role="banner">
+        <div class="action-header-inner">
+          <div class="header-title-group">
+            <h1 id="viewTitle" class="view-title">Overview</h1>
+            <span id="statusBadge" class="status-pill status-neutral" role="status" aria-live="polite">
+              <span id="statusGlyph" class="status-dot" aria-hidden="true"></span>
+              <span id="statusText">Stopped</span>
             </span>
           </div>
-        </div>
-      </section>
 
-      <!-- Core Video & Encoding Settings -->
-      <section class="card" aria-labelledby="video-heading">
-        <h2 id="video-heading">Video Quality &amp; Encoding</h2>
-        <p class="muted">Smart defaults target under 40 ms latency on a 1080p60 home network.</p>
-
-        <div class="grid-3">
-          <div class="field">
-            <label for="resPreset">Resolution Preset</label>
-            <select id="resPreset" aria-describedby="resPresetHelp">
-              <option value="1920x1080">1080p (1920 × 1080)</option>
-              <option value="1280x720">720p (1280 × 720)</option>
-              <option value="2560x1440">1440p (2560 × 1440)</option>
-              <option value="custom">Custom dimensions</option>
-            </select>
-            <span id="resPresetHelp" class="field-help">Even pixel dimensions required for H.264.</span>
-          </div>
-
-          <div class="field">
-            <label for="width">Width (px)</label>
-            <input id="width" name="width" type="number" min="16" max="7680" step="2" value="1920" aria-describedby="widthError">
-            <span id="widthError" class="field-error" role="alert"></span>
-          </div>
-
-          <div class="field">
-            <label for="height">Height (px)</label>
-            <input id="height" name="height" type="number" min="16" max="4320" step="2" value="1080" aria-describedby="heightError">
-            <span id="heightError" class="field-error" role="alert"></span>
+          <div class="header-cta-group">
+            <span id="shortcutHint" class="shortcut-hint" aria-hidden="true">
+              <kbd>Alt</kbd>+<kbd>S</kbd>
+            </span>
+            <button id="primaryToggleBtn" type="button" class="btn btn-primary" aria-describedby="shortcutHint">
+              <svg id="primaryBtnIconPlay" class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                <polygon points="6 4 20 12 6 20 6 4"></polygon>
+              </svg>
+              <svg id="primaryBtnIconStop" class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true" hidden>
+                <rect x="5" y="5" width="14" height="14" rx="2"></rect>
+              </svg>
+              <span id="primaryBtnText">Start Streaming</span>
+            </button>
           </div>
         </div>
+      </header>
 
-        <div class="grid-3 spacer-top">
-          <div class="field">
-            <label for="fps">Frame Rate (FPS)</label>
-            <input id="fps" name="fps" type="number" min="1" max="240" step="1" value="60" aria-describedby="fpsError">
-            <span id="fpsError" class="field-error" role="alert"></span>
+      <!-- Main Content Canvas -->
+      <main id="main-content" class="content-canvas" tabindex="-1">
+        <!-- Plain-language error / recovery banner -->
+        <div id="errorBanner" class="banner banner-error" role="alert" hidden>
+          <div class="banner-body">
+            <svg class="icon icon-sm banner-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M12 8v4M12 16h.01"></path>
+            </svg>
+            <div>
+              <strong id="errorTitle">Unable to complete action</strong>
+              <p id="errorMessage"></p>
+            </div>
           </div>
-
-          <div class="field">
-            <label for="profile">H.264 Profile</label>
-            <select id="profile" aria-describedby="profileHelp">
-              <option value="auto">Auto (recommended)</option>
-              <option value="64002a">High L4.2 (64002a)</option>
-              <option value="4d002a">Main L4.2 (4d002a)</option>
-              <option value="42e02a">Baseline L4.2 (42e02a)</option>
-              <option value="42e028">Baseline L4.0 (42e028)</option>
-            </select>
-            <span id="profileHelp" class="field-help">Auto negotiates High, then Main, then Baseline.</span>
-          </div>
-
-          <div class="field">
-            <label for="encoder">Encoder Backend</label>
-            <select id="encoder" aria-describedby="encoderHelp">
-              <option value="auto">Auto (GPU first, CPU fallback)</option>
-              <option value="nvenc">NVIDIA NVENC</option>
-              <option value="vaapi">VA-API (AMD / Intel Linux)</option>
-              <option value="amf">AMD AMF (Windows)</option>
-              <option value="qsv">Intel Quick Sync (Windows)</option>
-              <option value="libx264">libx264 (CPU software)</option>
-            </select>
-            <span id="encoderHelp" class="field-help">Automatically probes supported encoders at startup.</span>
-          </div>
+          <button id="dismissErrorBtn" type="button" class="btn btn-ghost btn-sm"
+            aria-label="Dismiss error message">Dismiss</button>
         </div>
 
-        <div class="field spacer-top">
-          <label for="bitrateNumber">Target Bitrate (kbps)</label>
-          <div class="range-pair">
-            <input id="bitrateRange" type="range" min="500" max="50000" step="500" value="18000"
-                   aria-label="Target bitrate slider in kilobits per second">
-            <input id="bitrateNumber" name="bitrate_kbps" type="number" min="500" max="100000" step="100" value="18000"
-                   aria-describedby="bitrateHelp bitrateError">
-            <span class="unit-label">kbps</span>
-          </div>
-          <span id="bitrateHelp" class="field-help">
-            15,000–20,000 kbps recommended for wired/5 GHz LAN. Lower to 10,000 kbps on weaker Wi-Fi.
-          </span>
-          <span id="bitrateError" class="field-error" role="alert"></span>
-        </div>
-      </section>
-
-      <!-- Progressive Disclosure: Advanced Network, Compatibility & Portal -->
-      <section class="card">
-        <details id="advancedDrawer" class="drawer">
-          <summary class="drawer-summary">
-            <span>Advanced Network, Compatibility &amp; Capture Settings</span>
-            <span class="field-help">Bind IP, ports, UDP range, LAN filter, SHM fallback, portal token, auto-stop</span>
-          </summary>
-
-          <div class="drawer-body">
-            <div class="grid-2">
-              <div class="field">
-                <label class="toggle-row" for="forceShm">
-                  <input type="checkbox" id="forceShm">
-                  <span class="toggle-text">
-                    <strong>Force Compatibility Copy Mode (--force-shm)</strong>
-                    <span class="field-help">Skips GPU zero-copy import and uses CPU staging if your driver glitches.</span>
-                  </span>
-                </label>
+        <form id="settingsForm" novalidate>
+          <!-- VIEW 1: OVERVIEW -->
+          <section id="view-overview" class="view-panel" role="tabpanel" aria-labelledby="tab-overview">
+            <!-- Hero Status Strip -->
+            <div class="panel hero-panel">
+              <div class="hero-top-row">
+                <p id="stateDescription" class="hero-description">
+                  Choose a screen and settings, then press Start Streaming. Nothing leaves your PC until you start.
+                </p>
+                <button type="button" id="editSettingsJumpBtn" class="btn btn-ghost btn-sm">
+                  Edit settings
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h14M13 5l7 7-7 7"></path>
+                  </svg>
+                </button>
               </div>
 
-              <div class="field">
-                <label class="toggle-row" for="lanOnly">
-                  <input type="checkbox" id="lanOnly" checked>
-                  <span class="toggle-text">
-                    <strong>Restrict to Home Network (--lan-only)</strong>
-                    <span class="field-help">Allows only private LAN and loopback viewers. Turn off only for non-RFC1918 local Wi-Fi.</span>
-                  </span>
-                </label>
-                <div id="nonLanWarning" class="inline-callout callout-warn" hidden>
-                  <strong>Security note:</strong> Allowing non-LAN peers disables the RFC1918 IP filter for the viewer stream. Your host control page always stays loopback-only.
+              <div class="summary-strip" aria-label="Active stream summary">
+                <div class="summary-cell">
+                  <span class="summary-label">Capture</span>
+                  <span id="summaryCapture" class="summary-value">Live Desktop</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Video</span>
+                  <span id="summaryVideo" class="summary-value tabular">1080p · 60 FPS · 18 Mbps</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Audio</span>
+                  <span id="summaryAudio" class="summary-value">On</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Network</span>
+                  <span id="summaryNetwork" class="summary-value">Checking…</span>
+                </div>
+              </div>
+
+              <!-- Viewer links (shown when Waiting for Viewer or Streaming) -->
+              <div id="viewerLinksPanel" class="section-divider-top links-panel" hidden>
+                <div class="links-header">
+                  <h2 class="section-kicker">Open on your LG TV or browser</h2>
+                  <div class="inline-actions">
+                    <button id="keyframeBtn" type="button" class="btn btn-secondary btn-sm">
+                      <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                        <path d="M21 3v6h-6"></path>
+                      </svg>
+                      Send Keyframe
+                    </button>
+                    <a id="openMetricsLink" class="btn btn-ghost btn-sm" href="#" target="_blank" rel="noopener">
+                      Raw /metrics
+                    </a>
+                  </div>
+                </div>
+
+                <div id="pairingTokenRow" class="token-row" hidden>
+                  <div class="token-meta">
+                    <span class="field-label-sm">Pairing token (included in URLs below)</span>
+                    <code id="activePairingToken" class="mono-code"></code>
+                  </div>
+                  <button id="copyPairingTokenBtn" type="button" class="btn btn-secondary btn-sm">Copy Token</button>
+                </div>
+
+                <div id="viewerUrlsList" class="url-list"></div>
+              </div>
+            </div>
+
+            <!-- Quick Capture Card (compact) -->
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Quick Capture</h2>
+                  <p id="quickCaptureSubtitle" class="panel-subtitle">Switch your active screen or window without leaving Overview.</p>
+                </div>
+                <button id="overviewRefreshDisplaysBtn" type="button" class="btn btn-secondary btn-sm">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                    <path d="M21 3v6h-6"></path>
+                  </svg>
+                  Refresh Displays
+                </button>
+              </div>
+              <div id="quickCaptureContent" class="quick-capture-body" aria-live="polite">
+                <p class="text-muted">Checking available displays…</p>
+              </div>
+              <details id="quickCaptureTechDetails" class="disclosure-inline" hidden>
+                <summary class="disclosure-summary-sm">Technical details</summary>
+                <p class="disclosure-body-sm">
+                  Portal restore token: <code id="overviewPortalTokenPath" class="mono-path"></code>
+                </p>
+              </details>
+            </div>
+
+            <!-- Live Stream Health & Latency (3x2 grid) -->
+            <div class="panel" id="telemetryPanel" data-idle="true">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Live Stream Health &amp; Latency</h2>
+                  <p id="telemetrySubtitle" class="panel-subtitle">Start streaming to view real-time latency</p>
+                </div>
+                <span id="activeEncoderChip" class="status-pill status-neutral">
+                  <span id="activeEncoderText">Encoder idle</span>
+                </span>
+              </div>
+
+              <div class="kpi-grid">
+                <div class="kpi" id="kpiCaptureCard">
+                  <span class="kpi-label">Capture p95</span>
+                  <strong id="kpiCapture" class="kpi-value tabular">—</strong>
+                  <span class="kpi-hint">Goal: 1–2 ms</span>
+                </div>
+                <div class="kpi" id="kpiEncodeCard">
+                  <span class="kpi-label">Encode p95</span>
+                  <strong id="kpiEncode" class="kpi-value tabular">—</strong>
+                  <span class="kpi-hint">Goal: &le; 6 ms</span>
+                </div>
+                <div class="kpi" id="kpiPacketizeCard">
+                  <span class="kpi-label">Packetize p95</span>
+                  <strong id="kpiPacketize" class="kpi-value tabular">—</strong>
+                  <span class="kpi-hint">Goal: 1–3 ms</span>
+                </div>
+                <div class="kpi">
+                  <span class="kpi-label">Current Bitrate</span>
+                  <strong id="kpiBitrate" class="kpi-value tabular">—</strong>
+                  <span id="kpiProfile" class="kpi-hint">Profile: —</span>
+                </div>
+                <div class="kpi">
+                  <span class="kpi-label">Capture Path</span>
+                  <strong id="kpiZeroCopy" class="kpi-value">—</strong>
+                  <span id="kpiFrames" class="kpi-hint tabular">Frames: 0</span>
+                </div>
+                <div class="kpi">
+                  <span class="kpi-label">Dropped / Loss</span>
+                  <strong id="kpiDrops" class="kpi-value tabular">—</strong>
+                  <span id="kpiRtt" class="kpi-hint tabular">RTT: —</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 2: DISPLAY & QUALITY -->
+          <section id="view-display" class="view-panel" role="tabpanel" aria-labelledby="tab-display" hidden>
+            <!-- Screen & Audio Section -->
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Screen &amp; Audio</h2>
+                  <p class="panel-subtitle">Choose what to capture and stream to your TV or browser.</p>
+                </div>
+                <button id="refreshDisplaysBtn" type="button" class="btn btn-secondary btn-sm">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                    <path d="M21 3v6h-6"></path>
+                  </svg>
+                  Refresh Displays
+                </button>
+              </div>
+
+              <div class="settings-list">
+                <!-- Capture Source -->
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <span class="setting-label" id="sourceModeLabel">Capture Source</span>
+                    <span id="syntheticNote" class="setting-help" hidden>
+                      Sends 1080p60 color bars and a 440 Hz tone without sharing your desktop.
+                    </span>
+                  </div>
+                  <div class="setting-control">
+                    <div class="segmented" role="radiogroup" aria-labelledby="sourceModeLabel">
+                      <label class="segment-option">
+                        <input type="radio" name="sourceMode" id="sourceLive" value="live" checked>
+                        <span>Live Desktop</span>
+                      </label>
+                      <label class="segment-option">
+                        <input type="radio" name="sourceMode" id="sourceSynthetic" value="synthetic">
+                        <span>Test Pattern</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Display Selection -->
+                <div class="setting-row setting-row-stack" id="displaySection">
+                  <div class="setting-info">
+                    <span class="setting-label">Display Selection</span>
+                  </div>
+                  <div id="displayContent" aria-live="polite">
+                    <p class="text-muted">Loading available displays…</p>
+                  </div>
+                </div>
+
+                <!-- System Audio -->
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="audioEnabled">Stream System Audio</label>
+                    <span class="setting-help">Low-latency stereo audio (48 kHz Opus)</span>
+                  </div>
+                  <div class="setting-control">
+                    <label class="switch">
+                      <input type="checkbox" id="audioEnabled" checked>
+                      <span class="switch-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Custom Audio Device (conditionally visible when System Audio is on) -->
+                <div class="setting-row" id="audioTargetRow">
+                  <div class="setting-info">
+                    <label class="setting-label" for="audioTarget">Custom Audio Device <span class="label-opt">(optional)</span></label>
+                    <span id="audioTargetHelp" class="setting-help">PipeWire node name (Linux) or WASAPI render device (Windows).</span>
+                  </div>
+                  <div class="setting-control setting-control-input">
+                    <input id="audioTarget" type="text" autocomplete="off" placeholder="Default system output"
+                      aria-describedby="audioTargetHelp">
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div class="grid-3 spacer-top">
-              <div class="field">
-                <label for="bindAddress">Bind IP Address</label>
-                <input id="bindAddress" name="bind_address" type="text" value="0.0.0.0" autocomplete="off"
-                       aria-describedby="bindAddressHelp bindAddressError">
-                <span id="bindAddressHelp" class="field-help">Use 0.0.0.0 for all LAN adapters or 127.0.0.1 for this PC only.</span>
-                <span id="bindAddressError" class="field-error" role="alert"></span>
-              </div>
-
-              <div class="field">
-                <label class="toggle-row compact-toggle" for="enableHttp">
-                  <input type="checkbox" id="enableHttp" checked>
-                  <span><strong>Enable HTTP/WS</strong></span>
-                </label>
-                <input id="httpPort" name="http_port" type="number" min="0" max="65535" value="8080"
-                       aria-label="HTTP port" aria-describedby="httpPortError">
-                <span id="httpPortError" class="field-error" role="alert"></span>
-              </div>
-
-              <div class="field">
-                <label class="toggle-row compact-toggle" for="enableTls">
-                  <input type="checkbox" id="enableTls" checked>
-                  <span><strong>Enable HTTPS/WSS</strong></span>
-                </label>
-                <input id="httpsPort" name="https_port" type="number" min="0" max="65535" value="8443"
-                       aria-label="HTTPS port" aria-describedby="httpsPortError">
-                <span id="httpsPortError" class="field-error" role="alert"></span>
-              </div>
-            </div>
-
-            <div class="grid-3 spacer-top">
-              <div class="field">
-                <label for="rtcPortBegin">WebRTC UDP Start Port</label>
-                <input id="rtcPortBegin" name="rtc_port_begin" type="number" min="1" max="65535" value="50000"
-                       aria-describedby="rtcPortBeginError">
-                <span id="rtcPortBeginError" class="field-error" role="alert"></span>
-              </div>
-
-              <div class="field">
-                <label for="rtcPortEnd">WebRTC UDP End Port</label>
-                <input id="rtcPortEnd" name="rtc_port_end" type="number" min="1" max="65535" value="50031"
-                       aria-describedby="rtcPortEndError">
-                <span id="rtcPortEndError" class="field-error" role="alert"></span>
-              </div>
-
-              <div class="field">
-                <label for="durationSec">Auto-Stop Timer (seconds)</label>
-                <input id="durationSec" name="duration_sec" type="number" min="0" max="86400" value="0"
-                       aria-describedby="durationSecHelp durationSecError">
-                <span id="durationSecHelp" class="field-help">0 runs until you press Stop.</span>
-                <span id="durationSecError" class="field-error" role="alert"></span>
-              </div>
-            </div>
-
-            <div class="grid-2 spacer-top">
-              <div class="field">
-                <label for="webDir">Web Client Directory (--web-dir)</label>
-                <input id="webDir" name="web_dir" type="text" value="web" autocomplete="off">
-                <span class="field-help">Leave as bundled value unless testing a custom web UI folder.</span>
-              </div>
-
-              <div class="field" id="portalTokenPathField">
-                <label for="portalTokenPath">Linux Portal Token Path (optional)</label>
-                <input id="portalTokenPath" name="portal_token_path" type="text" autocomplete="off"
-                       placeholder="Default (~/.local/state/ghostdmi/portal_token)">
-                <span class="field-help">Overrides where Wayland ScreenCast restore permission is stored.</span>
-              </div>
-            </div>
-
-            <div class="grid-3 spacer-top">
-              <div class="field">
-                <label class="toggle-row" for="requireAuth">
-                  <input type="checkbox" id="requireAuth" checked>
-                  <span class="toggle-text">
-                    <strong>Require Pairing Token</strong>
-                    <span class="field-help">Protects your stream and audio from other devices on the LAN.</span>
-                  </span>
-                </label>
-                <div id="noAuthWarning" class="inline-callout callout-warn" hidden>
-                  <strong>Security note:</strong> Turning this off lets anyone allowed by your network filter view your screen and hear your audio.
+            <!-- Video Quality Section -->
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Video Quality</h2>
+                  <p class="panel-subtitle">Smart defaults target under 40 ms latency on a 1080p60 home network.</p>
                 </div>
               </div>
 
-              <div class="field">
-                <label for="authToken">Custom Pairing Token (optional)</label>
-                <input id="authToken" name="auth_token" type="text" maxlength="128" autocomplete="off"
-                       placeholder="Leave blank for random token"
-                       aria-describedby="authTokenHelp authTokenError">
-                <span id="authTokenHelp" class="field-help">No spaces, ?, &amp;, or #.</span>
-                <span id="authTokenError" class="field-error" role="alert"></span>
-              </div>
+              <div class="settings-list">
+                <!-- Resolution -->
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="resPreset">Resolution</label>
+                    <span id="resPresetHelp" class="setting-help">Even pixel dimensions required for H.264.</span>
+                  </div>
+                  <div class="setting-control setting-control-inline">
+                    <span id="resReadonlyBadge" class="meta-badge tabular">1920 × 1080</span>
+                    <select id="resPreset" aria-describedby="resPresetHelp">
+                      <option value="1280x720">720p</option>
+                      <option value="1920x1080" selected>1080p</option>
+                      <option value="2560x1440">1440p</option>
+                      <option value="3840x2160">4K</option>
+                      <option value="custom">Custom</option>
+                    </select>
+                  </div>
+                </div>
 
-              <div class="field">
-                <label class="toggle-row" for="allowTakeover">
-                  <input type="checkbox" id="allowTakeover">
-                  <span class="toggle-text">
-                    <strong>Allow Viewer Takeover</strong>
-                    <span class="field-help">Let a new device disconnect the currently watching viewer.</span>
-                  </span>
-                </label>
+                <!-- Custom Dimensions (conditionally visible only when Custom is selected) -->
+                <div class="setting-row" id="customDimsRow" hidden>
+                  <div class="setting-info">
+                    <span class="setting-label">Custom Dimensions</span>
+                    <span class="setting-help">Width (16–7680) and Height (16–4320), even numbers.</span>
+                  </div>
+                  <div class="setting-control dims-pair">
+                    <div class="compact-field">
+                      <label for="width" class="sr-only">Width (px)</label>
+                      <input id="width" name="width" type="number" min="16" max="7680" step="2" value="1920"
+                        placeholder="Width" aria-describedby="widthError">
+                      <span class="input-suffix">W</span>
+                    </div>
+                    <span class="dims-sep" aria-hidden="true">×</span>
+                    <div class="compact-field">
+                      <label for="height" class="sr-only">Height (px)</label>
+                      <input id="height" name="height" type="number" min="16" max="4320" step="2" value="1080"
+                        placeholder="Height" aria-describedby="heightError">
+                      <span class="input-suffix">H</span>
+                    </div>
+                  </div>
+                  <div class="setting-row-errors">
+                    <span id="widthError" class="field-error" role="alert"></span>
+                    <span id="heightError" class="field-error" role="alert"></span>
+                  </div>
+                </div>
+
+                <!-- Frame Rate -->
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <span class="setting-label" id="fpsLabel">Frame Rate</span>
+                    <span class="setting-help">60 FPS is recommended for most TVs and Game Mode.</span>
+                  </div>
+                  <div class="setting-control">
+                    <div class="segmented" role="radiogroup" aria-labelledby="fpsLabel">
+                      <label class="segment-option">
+                        <input type="radio" name="fpsPreset" id="fps30" value="30">
+                        <span class="tabular">30</span>
+                      </label>
+                      <label class="segment-option">
+                        <input type="radio" name="fpsPreset" id="fps60" value="60" checked>
+                        <span class="tabular">60</span>
+                      </label>
+                      <label class="segment-option">
+                        <input type="radio" name="fpsPreset" id="fps120" value="120">
+                        <span class="tabular">120</span>
+                      </label>
+                      <label class="segment-option">
+                        <input type="radio" name="fpsPreset" id="fpsCustom" value="custom">
+                        <span>Custom</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Custom FPS (conditionally visible only when Custom is selected) -->
+                <div class="setting-row" id="customFpsRow" hidden>
+                  <div class="setting-info">
+                    <label class="setting-label" for="fps">Custom Frame Rate (FPS)</label>
+                    <span class="setting-help">Between 1 and 240 FPS.</span>
+                  </div>
+                  <div class="setting-control setting-control-narrow">
+                    <input id="fps" name="fps" type="number" min="1" max="240" step="1" value="60"
+                      aria-describedby="fpsError">
+                    <span id="fpsError" class="field-error" role="alert"></span>
+                  </div>
+                </div>
+
+                <!-- Target Bitrate -->
+                <div class="setting-row setting-row-stack">
+                  <div class="bitrate-head">
+                    <div class="setting-info">
+                      <label class="setting-label" for="bitrateNumber">Target Bitrate</label>
+                      <span id="bitrateHelp" class="setting-help">
+                        15–20 Mbps recommended for wired or 5 GHz LAN. Lower on weaker Wi-Fi.
+                      </span>
+                    </div>
+                    <span id="bitrateMbpsReadout" class="bitrate-readout tabular">18.0 Mbps</span>
+                  </div>
+
+                  <div class="preset-pills" role="group" aria-label="Bitrate presets">
+                    <button type="button" class="pill-btn tabular" data-bitrate="10000">Wi-Fi · 10 Mbps</button>
+                    <button type="button" class="pill-btn tabular" data-bitrate="18000">Balanced · 18 Mbps</button>
+                    <button type="button" class="pill-btn tabular" data-bitrate="25000">Max · 25 Mbps</button>
+                  </div>
+
+                  <div class="range-pair">
+                    <input id="bitrateRange" type="range" min="500" max="50000" step="500" value="18000"
+                      aria-label="Target bitrate slider in kilobits per second">
+                    <div class="number-unit-group">
+                      <input id="bitrateNumber" name="bitrate_kbps" type="number" min="500" max="100000" step="100"
+                        value="18000" aria-describedby="bitrateHelp bitrateError">
+                      <span class="unit-label">kbps</span>
+                    </div>
+                  </div>
+                  <span id="bitrateError" class="field-error" role="alert"></span>
+                </div>
               </div>
             </div>
-          </div>
-        </details>
 
-        <div class="form-footer">
-          <div class="footer-left">
-            <button id="saveDraftBtn" type="submit" class="btn btn-secondary">Validate &amp; Apply Settings</button>
-            <button id="resetDefaultsBtn" type="button" class="btn btn-subtle">Reset to Defaults</button>
-          </div>
-          <span id="unsavedIndicator" class="field-help" aria-live="polite"></span>
-        </div>
-      </section>
-    </form>
+            <!-- Collapsible Encoding Details Drawer (collapsed by default) -->
+            <div class="panel panel-drawer">
+              <details id="encodingDrawer" class="drawer">
+                <summary class="drawer-summary">
+                  <span class="drawer-title">
+                    <svg class="icon icon-sm drawer-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M9 18l6-6-6-6"></path>
+                    </svg>
+                    Encoding Details
+                  </span>
+                  <span id="encodingSummaryMeta" class="drawer-meta">Encoder: Auto · H.264 Auto</span>
+                </summary>
 
-    <!-- Firewall & LAN Access (integrated pkexec ufw helper on Linux; copyable rule on Windows) -->
-    <section class="card" id="firewallCard" aria-labelledby="firewall-heading">
-      <div class="section-head">
-        <div>
-          <h2 id="firewall-heading">Firewall &amp; LAN Access</h2>
-          <p class="muted">Opens only the active GHostDMI ports for your local network while streaming (never runs <code>sudo</code> inside the daemon).</p>
+                <div class="drawer-body settings-list">
+                  <div class="setting-row">
+                    <div class="setting-info">
+                      <label class="setting-label" for="profile">H.264 Profile</label>
+                      <span id="profileHelp" class="setting-help">Auto negotiates High, then Main, then Baseline.</span>
+                    </div>
+                    <div class="setting-control setting-control-input">
+                      <select id="profile" aria-describedby="profileHelp">
+                        <option value="auto">Auto (recommended)</option>
+                        <option value="64002a">High L4.2 (64002a)</option>
+                        <option value="4d002a">Main L4.2 (4d002a)</option>
+                        <option value="42e02a">Baseline L4.2 (42e02a)</option>
+                        <option value="42e028">Baseline L4.0 (42e028)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="setting-row">
+                    <div class="setting-info">
+                      <label class="setting-label" for="encoder">Encoder Backend</label>
+                      <span id="encoderHelp" class="setting-help">Automatically probes supported GPUs at startup.</span>
+                    </div>
+                    <div class="setting-control setting-control-input">
+                      <select id="encoder" aria-describedby="encoderHelp">
+                        <option value="auto">Auto (GPU first, CPU fallback)</option>
+                        <option value="nvenc">NVIDIA NVENC</option>
+                        <option value="vaapi">VA-API (AMD / Intel Linux)</option>
+                        <option value="amf">AMD AMF (Windows)</option>
+                        <option value="qsv">Intel Quick Sync (Windows)</option>
+                        <option value="libx264">libx264 (CPU software)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </section>
+
+          <!-- VIEW 3: NETWORK & ACCESS -->
+          <section id="view-network" class="view-panel" role="tabpanel" aria-labelledby="tab-network" hidden>
+            <!-- Home Network & Firewall -->
+            <div class="panel" id="firewallCard">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Home Network &amp; Firewall</h2>
+                  <p class="panel-subtitle">Opens only active GHostDMI ports on your local network while streaming.</p>
+                </div>
+                <span id="firewallBadge" class="status-pill status-neutral">
+                  <span id="firewallGlyph" class="status-dot" aria-hidden="true"></span>
+                  <span id="firewallStatusText">Checking…</span>
+                </span>
+              </div>
+
+              <div class="settings-list">
+                <div class="setting-row setting-row-stack">
+                  <span class="setting-label">Detected Local Network</span>
+                  <div id="firewallSubnets" class="subnet-list">
+                    <span class="text-muted">Scanning network interfaces…</span>
+                  </div>
+
+                  <div id="firewallNonLanCallout" class="inline-callout callout-warn" hidden>
+                    <strong>Local network outside RFC1918 detected.</strong>
+                    <p id="firewallNonLanText" class="callout-copy"></p>
+                  </div>
+
+                  <div id="firewallErrorCallout" class="inline-callout callout-warn" hidden>
+                    <strong id="firewallErrorText"></strong>
+                  </div>
+                </div>
+
+                <div id="firewallLinuxControls" class="firewall-controls" hidden>
+                  <div class="setting-row">
+                    <div class="setting-info">
+                      <label class="setting-label" for="manageFirewall">Automatically open firewall ports when streaming</label>
+                      <span class="setting-help">Prompts for your system password on start and cleans up rules automatically on stop.</span>
+                    </div>
+                    <div class="setting-control">
+                      <label class="switch">
+                        <input type="checkbox" id="manageFirewall">
+                        <span class="switch-track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="setting-row">
+                    <div class="inline-actions">
+                      <button id="openFirewallBtn" type="button" class="btn btn-ghost btn-sm">Open Ports Now</button>
+                      <button id="closeFirewallBtn" type="button" class="btn btn-ghost btn-sm">Close Rules</button>
+                      <button id="refreshFirewallBtn" type="button" class="btn btn-ghost btn-sm">Refresh Network</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="firewallManualBox" class="setting-row setting-row-stack" hidden>
+                  <span class="setting-help">Manual firewall command (copy &amp; run if needed):</span>
+                  <div class="url-row">
+                    <code id="firewallManualCmd" class="mono-code url-row-link"></code>
+                    <button id="copyFirewallCmdBtn" type="button" class="btn btn-secondary btn-sm">Copy</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Viewer Security & Pairing (promoted from Advanced) -->
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Viewer Security &amp; Pairing</h2>
+                  <p class="panel-subtitle">Control which devices on your network can watch your stream.</p>
+                </div>
+              </div>
+
+              <div class="settings-list">
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="requireAuth">Require Pairing Token</label>
+                    <span class="setting-help">Protects your stream and audio from other devices on your network.</span>
+                    <div id="noAuthWarning" class="inline-callout callout-warn" hidden>
+                      <strong>Security note:</strong> Turning this off lets anyone allowed by your network filter view your screen and hear your audio.
+                    </div>
+                  </div>
+                  <div class="setting-control">
+                    <label class="switch">
+                      <input type="checkbox" id="requireAuth" checked>
+                      <span class="switch-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Custom Pairing Token (conditionally visible when Require Pairing Token is on) -->
+                <div class="setting-row" id="authTokenRow">
+                  <div class="setting-info">
+                    <label class="setting-label" for="authToken">Custom Pairing Token <span class="label-opt">(optional)</span></label>
+                    <span id="authTokenHelp" class="setting-help">Leave blank for a random token. No spaces, ?, &amp;, or #.</span>
+                    <span id="authTokenError" class="field-error" role="alert"></span>
+                  </div>
+                  <div class="setting-control setting-control-input">
+                    <input id="authToken" name="auth_token" type="text" maxlength="128" autocomplete="off"
+                      class="mono-input" placeholder="Auto-generated" aria-describedby="authTokenHelp authTokenError">
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="lanOnly">
+                      Restrict to Home Network
+                      <code class="flag-tag" title="CLI flag">--lan-only</code>
+                    </label>
+                    <span class="setting-help">Allows only private LAN and loopback viewers.</span>
+                    <div id="nonLanWarning" class="inline-callout callout-warn" hidden>
+                      <strong>Security note:</strong> Allowing non-LAN peers disables the RFC1918 IP filter for the viewer stream. This control page always stays loopback-only.
+                    </div>
+                  </div>
+                  <div class="setting-control">
+                    <label class="switch">
+                      <input type="checkbox" id="lanOnly" checked>
+                      <span class="switch-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="allowTakeover">Allow Viewer Takeover</label>
+                    <span class="setting-help">Let a new device disconnect the currently watching viewer.</span>
+                  </div>
+                  <div class="setting-control">
+                    <label class="switch">
+                      <input type="checkbox" id="allowTakeover">
+                      <span class="switch-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 4: ADVANCED -->
+          <section id="view-advanced" class="view-panel" role="tabpanel" aria-labelledby="tab-advanced" hidden>
+            <!-- Network Binding & Ports -->
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Network Binding &amp; Ports</h2>
+                  <p class="panel-subtitle">Low-level addresses and listener ports for the streaming daemon.</p>
+                </div>
+              </div>
+
+              <div class="settings-list">
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="bindAddress">Bind IP Address</label>
+                    <span id="bindAddressHelp" class="setting-help">Use <code>0.0.0.0</code> for all LAN adapters or <code>127.0.0.1</code> for this PC only.</span>
+                    <span id="bindAddressError" class="field-error" role="alert"></span>
+                  </div>
+                  <div class="setting-control setting-control-input">
+                    <input id="bindAddress" name="bind_address" type="text" value="0.0.0.0" autocomplete="off"
+                      class="mono-input tabular" aria-describedby="bindAddressHelp bindAddressError">
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="httpPort">HTTP / WebSocket</label>
+                    <span class="setting-help">Plain HTTP signaling listener (default port <code>8080</code>).</span>
+                    <span id="httpPortError" class="field-error" role="alert"></span>
+                  </div>
+                  <div class="setting-control setting-control-inline">
+                    <label class="switch" aria-label="Enable HTTP/WS">
+                      <input type="checkbox" id="enableHttp" checked>
+                      <span class="switch-track" aria-hidden="true"></span>
+                    </label>
+                    <input id="httpPort" name="http_port" type="number" min="0" max="65535" value="8080"
+                      class="mono-input port-input tabular" aria-label="HTTP port" aria-describedby="httpPortError">
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="httpsPort">HTTPS / WSS</label>
+                    <span class="setting-help">Self-signed TLS listener recommended for LG webOS TVs (default <code>8443</code>).</span>
+                    <span id="httpsPortError" class="field-error" role="alert"></span>
+                  </div>
+                  <div class="setting-control setting-control-inline">
+                    <label class="switch" aria-label="Enable HTTPS/WSS">
+                      <input type="checkbox" id="enableTls" checked>
+                      <span class="switch-track" aria-hidden="true"></span>
+                    </label>
+                    <input id="httpsPort" name="https_port" type="number" min="0" max="65535" value="8443"
+                      class="mono-input port-input tabular" aria-label="HTTPS port" aria-describedby="httpsPortError">
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <span class="setting-label">WebRTC UDP Port Range</span>
+                    <span class="setting-help">ICE/SRTP media ports forwarded through the firewall.</span>
+                    <span id="rtcPortBeginError" class="field-error" role="alert"></span>
+                    <span id="rtcPortEndError" class="field-error" role="alert"></span>
+                  </div>
+                  <div class="setting-control dims-pair">
+                    <label for="rtcPortBegin" class="sr-only">WebRTC UDP Start Port</label>
+                    <input id="rtcPortBegin" name="rtc_port_begin" type="number" min="1" max="65535" value="50000"
+                      class="mono-input port-input tabular" aria-describedby="rtcPortBeginError">
+                    <span class="dims-sep" aria-hidden="true">—</span>
+                    <label for="rtcPortEnd" class="sr-only">WebRTC UDP End Port</label>
+                    <input id="rtcPortEnd" name="rtc_port_end" type="number" min="1" max="65535" value="50031"
+                      class="mono-input port-input tabular" aria-describedby="rtcPortEndError">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Capture & Session Behavior -->
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Capture &amp; Session Behavior</h2>
+                  <p class="panel-subtitle">Compatibility fallbacks and session lifetime controls.</p>
+                </div>
+              </div>
+
+              <div class="settings-list">
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="forceShm">
+                      Force Compatibility Copy Mode
+                      <code class="flag-tag">--force-shm</code>
+                    </label>
+                    <span class="setting-help">Skips GPU zero-copy import and uses CPU staging if your driver glitches.</span>
+                  </div>
+                  <div class="setting-control">
+                    <label class="switch">
+                      <input type="checkbox" id="forceShm">
+                      <span class="switch-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="durationSec">Auto-Stop Timer</label>
+                    <span id="durationSecHelp" class="setting-help">Seconds before stopping automatically (<code>0</code> runs until stopped).</span>
+                    <span id="durationSecError" class="field-error" role="alert"></span>
+                  </div>
+                  <div class="setting-control number-unit-group">
+                    <input id="durationSec" name="duration_sec" type="number" min="0" max="86400" value="0"
+                      class="mono-input port-input tabular" aria-describedby="durationSecHelp durationSecError">
+                    <span class="unit-label">sec</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Paths & Runtime Overrides -->
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Paths &amp; Runtime Overrides</h2>
+                  <p class="panel-subtitle">Override bundled web assets or portal persistence locations.</p>
+                </div>
+              </div>
+
+              <div class="settings-list">
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <label class="setting-label" for="webDir">
+                      Web Client Directory
+                      <code class="flag-tag">--web-dir</code>
+                    </label>
+                    <span class="setting-help">Leave as bundled value unless testing a custom web UI folder.</span>
+                  </div>
+                  <div class="setting-control setting-control-input">
+                    <input id="webDir" name="web_dir" type="text" value="web" autocomplete="off" class="mono-input">
+                  </div>
+                </div>
+
+                <div class="setting-row" id="portalTokenPathField">
+                  <div class="setting-info">
+                    <label class="setting-label" for="portalTokenPath">Linux Portal Token Path</label>
+                    <span class="setting-help">Overrides where Wayland ScreenCast restore permission is stored.</span>
+                  </div>
+                  <div class="setting-control setting-control-input">
+                    <input id="portalTokenPath" name="portal_token_path" type="text" autocomplete="off"
+                      class="mono-input" placeholder="~/.local/state/ghostdmi/portal_token">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Danger / Reset Zone -->
+            <div class="panel panel-danger">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-label">Reset All Settings</span>
+                  <span class="setting-help">Restores every option across all tabs back to recommended defaults.</span>
+                </div>
+                <div class="setting-control">
+                  <button id="resetDefaultsBtn" type="button" class="btn btn-danger-outline btn-sm">
+                    Reset All Settings to Defaults
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </form>
+      </main>
+
+      <!-- Floating Dirty-State Save Bar -->
+      <div id="saveBar" class="save-bar" role="region" aria-label="Unsaved changes" hidden>
+        <div class="save-bar-status">
+          <span class="dirty-dot" aria-hidden="true"></span>
+          <span id="unsavedIndicator">Unsaved configuration changes</span>
         </div>
-        <span id="firewallBadge" class="badge badge-neutral">
-          <span id="firewallGlyph" aria-hidden="true">■</span>
-          <span id="firewallStatusText">Checking…</span>
-        </span>
+        <div class="save-bar-actions">
+          <button id="discardDraftBtn" type="button" class="btn btn-ghost btn-sm">Discard</button>
+          <button id="saveDraftBtn" type="submit" form="settingsForm" class="btn btn-primary btn-sm">Apply Settings</button>
+        </div>
       </div>
+    </div>
+  </div>
 
-      <div id="firewallSubnets" class="inline-actions firewall-subnets"></div>
-
-      <div id="firewallNonLanCallout" class="inline-callout callout-warn" hidden>
-        <strong>Local network outside RFC1918 detected.</strong>
-        <p id="firewallNonLanText" class="callout-copy"></p>
-      </div>
-
-      <div id="firewallErrorCallout" class="inline-callout callout-warn" hidden>
-        <strong id="firewallErrorText"></strong>
-      </div>
-
-      <div id="firewallLinuxControls" class="spacer-top" hidden>
-        <label class="toggle-row" for="manageFirewall">
-          <input type="checkbox" id="manageFirewall">
-          <span class="toggle-text">
-            <strong>Auto-open firewall ports when streaming starts</strong>
-            <span class="field-help">Prompts via your desktop password dialog (<code>pkexec</code>) on Start and removes only <code>GHOSTDMI-MANAGED</code> rules on Stop.</span>
-          </span>
-        </label>
-
-        <div class="inline-actions">
-          <button id="openFirewallBtn" type="button" class="btn btn-secondary">
-            <span aria-hidden="true">●</span> Open Firewall Ports Now
-          </button>
-          <button id="closeFirewallBtn" type="button" class="btn btn-subtle">
-            <span aria-hidden="true">■</span> Close GHostDMI Rules
-          </button>
-          <button id="refreshFirewallBtn" type="button" class="btn btn-subtle">
-            <span aria-hidden="true">⟳</span> Refresh Network
-          </button>
-        </div>
-      </div>
-
-      <div id="firewallManualBox" class="spacer-top" hidden>
-        <p class="field-help manual-cmd-label">Manual firewall command (copy &amp; run if needed):</p>
-        <div class="url-row">
-          <code id="firewallManualCmd" class="url-row-link"></code>
-          <button id="copyFirewallCmdBtn" type="button" class="btn btn-secondary btn-compact">Copy</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Live Diagnostics & Telemetry KPIs -->
-    <section class="card" aria-labelledby="telemetry-heading">
-      <div class="section-head">
-        <div>
-          <h2 id="telemetry-heading">Live Stream Health &amp; Latency</h2>
-          <p class="muted">Updated every second while streaming. Target glass-to-glass latency: under 40 ms.</p>
-        </div>
-        <span id="activeEncoderChip" class="badge badge-neutral">
-          <span aria-hidden="true">◆</span>
-          <span id="activeEncoderText">Encoder idle</span>
-        </span>
-      </div>
-
-      <div class="kpi-grid">
-        <div class="kpi">
-          <span class="kpi-label">Capture p95</span>
-          <strong id="kpiCapture" class="kpi-value">—</strong>
-          <span class="kpi-hint">Goal: 1–2 ms</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Encode p95</span>
-          <strong id="kpiEncode" class="kpi-value">—</strong>
-          <span class="kpi-hint">Goal: &le; 6 ms</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Packetize p95</span>
-          <strong id="kpiPacketize" class="kpi-value">—</strong>
-          <span class="kpi-hint">Goal: 1–3 ms</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Current Bitrate</span>
-          <strong id="kpiBitrate" class="kpi-value">—</strong>
-          <span id="kpiProfile" class="kpi-hint">Profile: —</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Capture Path</span>
-          <strong id="kpiZeroCopy" class="kpi-value">—</strong>
-          <span id="kpiFrames" class="kpi-hint">Frames: 0</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Dropped / Loss</span>
-          <strong id="kpiDrops" class="kpi-value">—</strong>
-          <span id="kpiRtt" class="kpi-hint">RTT: —</span>
-        </div>
-      </div>
-    </section>
-
-    <footer class="footer-note">
-      <p>
-        Need help? This control page only binds to <code>127.0.0.1</code> on your PC and never exposes settings over your LAN.
-        On Linux with <code>ufw</code>, run via <code>scripts/linux/run-with-firewall.sh</code> so ports open only while streaming.
-      </p>
-    </footer>
-  </main>
-
-  <!-- Toast notification with optional Undo (reversible actions) -->
+  <!-- Toast notification with optional Undo -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden>
     <span id="toastMessage"></span>
-    <button id="toastUndoBtn" type="button" class="btn btn-subtle btn-compact" hidden>Undo</button>
-    <button id="toastCloseBtn" type="button" class="btn btn-subtle btn-compact" aria-label="Close notification">Close</button>
+    <button id="toastUndoBtn" type="button" class="btn btn-ghost btn-sm toast-btn" hidden>Undo</button>
+    <button id="toastCloseBtn" type="button" class="btn btn-ghost btn-sm toast-btn"
+      aria-label="Close notification">Close</button>
   </div>
+
+  <!-- Help Modal -->
+  <dialog id="helpDialog" class="dialog" aria-labelledby="helpTitle">
+    <div class="dialog-head">
+      <h2 id="helpTitle">GHostDMI Host Control Help</h2>
+      <button id="helpCloseBtn" type="button" class="btn btn-ghost btn-sm" aria-label="Close help">Close</button>
+    </div>
+    <div class="help-body">
+      <p>
+        This control page binds strictly to <code>127.0.0.1</code> on your PC and never exposes settings over your LAN.
+      </p>
+      <h3>Linux Firewall Script (ufw)</h3>
+      <p>
+        If you prefer not to use the automatic <code>pkexec</code> toggle, launch GHostDMI via:
+      </p>
+      <code class="help-code-block">scripts/linux/run-with-firewall.sh</code>
+      <p>
+        This opens only the active TCP/UDP streaming ports for your local network while running and removes <code>GHOSTDMI-MANAGED</code> rules on exit.
+      </p>
+      <h3>Keyboard Shortcuts</h3>
+      <ul class="shortcut-list">
+        <li><span>Start / Stop streaming</span><span><kbd>Alt</kbd>+<kbd>S</kbd></span></li>
+        <li><span>Refresh displays</span><span><kbd>Alt</kbd>+<kbd>R</kbd></span></li>
+      </ul>
+    </div>
+  </dialog>
 
   <!-- Confirmation dialog reserved strictly for destructive/interruptive actions -->
   <dialog id="confirmDialog" class="dialog" aria-labelledby="confirmTitle" aria-describedby="confirmDesc">
     <h2 id="confirmTitle">Confirm Action</h2>
-    <p id="confirmDesc" class="muted"></p>
+    <p id="confirmDesc" class="dialog-desc"></p>
     <div class="dialog-actions">
-      <button id="confirmCancelBtn" type="button" class="btn btn-secondary">Keep Current State</button>
+      <button id="confirmCancelBtn" type="button" class="btn btn-secondary">Cancel</button>
       <button id="confirmProceedBtn" type="button" class="btn btn-danger">Confirm</button>
     </div>
   </dialog>
 
   <script src="/control.js"></script>
 </body>
+
 </html>

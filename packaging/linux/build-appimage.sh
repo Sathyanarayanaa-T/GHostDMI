@@ -141,7 +141,7 @@ if [[ -z "${VERSION}" ]]; then
         /^project\(ghostdmi/ { in_proj=1 }
         in_proj && /VERSION[[:space:]]+[0-9]/ { print $2; exit }
     ' "${REPO_ROOT}/CMakeLists.txt")"
-    [[ -n "${VERSION}" ]] || VERSION="0.1.0"
+    [[ -n "${VERSION}" ]] || VERSION="1.0.1"
 fi
 
 if [[ -z "${OUTPUT}" ]]; then
@@ -162,7 +162,7 @@ fi
 echo "build-appimage: staging AppDir at ${APPDIR}"
 rm -rf "${APPDIR}"
 mkdir -p "${APPDIR}/usr/share/applications" \
-         "${APPDIR}/usr/share/icons/hicolor/scalable/apps" \
+         "${APPDIR}/usr/share/icons/hicolor/256x256/apps" \
          "${APPDIR}/usr/share/doc/ghostdmi"
 
 cmake --install "${BUILD_DIR}" --prefix "${APPDIR}/usr" --component ghostdmi
@@ -170,9 +170,9 @@ cmake --install "${BUILD_DIR}" --prefix "${APPDIR}/usr" --component ghostdmi
 install -m 0755 "${SCRIPT_DIR}/AppRun" "${APPDIR}/AppRun"
 install -m 0644 "${SCRIPT_DIR}/ghostdmi.desktop" "${APPDIR}/ghostdmi.desktop"
 install -m 0644 "${SCRIPT_DIR}/ghostdmi.desktop" "${APPDIR}/usr/share/applications/ghostdmi.desktop"
-install -m 0644 "${SCRIPT_DIR}/ghostdmi.svg" "${APPDIR}/ghostdmi.svg"
-install -m 0644 "${SCRIPT_DIR}/ghostdmi.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/ghostdmi.svg"
-cp "${SCRIPT_DIR}/ghostdmi.svg" "${APPDIR}/.DirIcon"
+install -m 0644 "${SCRIPT_DIR}/ghostdmi.png" "${APPDIR}/ghostdmi.png"
+install -m 0644 "${SCRIPT_DIR}/ghostdmi.png" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/ghostdmi.png"
+cp "${SCRIPT_DIR}/ghostdmi.png" "${APPDIR}/.DirIcon"
 
 # Stage licensing and compliance files (GPL-3.0-or-later for bundled binaries; MIT for GHostDMI source).
 [[ -d "${REPO_ROOT}/licenses" ]] || die "missing repository licenses directory: ${REPO_ROOT}/licenses"
@@ -229,7 +229,7 @@ if command -v linuxdeploy >/dev/null 2>&1; then
     linuxdeploy --appdir "${APPDIR}" \
         --executable "${APPDIR}/usr/bin/ghostdmi" \
         --desktop-file "${APPDIR}/ghostdmi.desktop" \
-        --icon-file "${APPDIR}/ghostdmi.svg" \
+        --icon-file "${APPDIR}/ghostdmi.png" \
         --exclude-library "libcuda*" \
         --exclude-library "libnvidia-encode*" \
         --exclude-library "libnvcuvid*" \

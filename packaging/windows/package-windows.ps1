@@ -41,7 +41,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     if ($CMakeText -match '(?s)project\(ghostdmi\s+.*?VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
         $Version = $Matches[1]
     } else {
-        $Version = "0.1.0"
+        $Version = "1.0.1"
     }
 }
 
@@ -126,6 +126,10 @@ try {
     $ShortcutHelper = Join-Path $PSScriptRoot "Install-Shortcut.ps1"
     if (Test-Path -Path $ShortcutHelper -PathType Leaf) {
         Copy-Item -Path $ShortcutHelper -Destination (Join-Path $StageDir "Install-Shortcut.ps1") -Force
+    }
+    $IconFile = Join-Path $PSScriptRoot "ghostdmi.ico"
+    if (Test-Path -Path $IconFile -PathType Leaf) {
+        Copy-Item -Path $IconFile -Destination (Join-Path $StageDir "ghostdmi.ico") -Force
     }
 
     # Copy any runtime DLLs already placed beside ghostdmi.exe.

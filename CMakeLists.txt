@@ -6,7 +6,7 @@ if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM)
 endif()
 
 project(ghostdmi
-    VERSION 0.1.0
+    VERSION 1.0.1
     DESCRIPTION "Possess your TV. (C++20 WebRTC host daemon)"
     LANGUAGES CXX
 )
@@ -381,6 +381,9 @@ endif()
 # Daemon executable (Phase 3 synthetic + Phase 4 Linux + Phase 6 Windows capture)
 # ------------------------------------------------------------------------------
 add_executable(ghostdmi src/main.cpp)
+if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/ghostdmi.rc")
+    target_sources(ghostdmi PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/ghostdmi.rc")
+endif()
 target_compile_definitions(ghostdmi PRIVATE
     GHOSTDMI_DEFAULT_WEB_DIR="web"
     GHOSTDMI_ENABLE_SYNTHETIC_MODE=$<IF:$<BOOL:${GHOSTDMI_ENABLE_SYNTHETIC_MODE}>,1,0>

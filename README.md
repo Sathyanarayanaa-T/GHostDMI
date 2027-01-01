@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/ghostdmi-logo.png" alt="GHostDMI logo" width="128" height="128">
+</p>
+
 # GHostDMI — Possess your TV.
 
 [![CI](https://github.com/Sathyanarayanaa-T/GHostDMI/actions/workflows/ci.yml/badge.svg)](https://github.com/Sathyanarayanaa-T/GHostDMI/actions/workflows/ci.yml)

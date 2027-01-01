@@ -7,8 +7,8 @@ edit_uri: edit/master/docs/
 
 theme:
   name: material
-  logo: assets/ghostdmi.svg
-  favicon: assets/ghostdmi.svg
+  logo: assets/ghostdmi.png
+  favicon: assets/ghostdmi.png
   language: en
   palette:
     - media: "(prefers-color-scheme: dark)"
