@@ -1,19 +1,19 @@
 # GHostDMI — Possess your TV.
 
-[![CI](https://github.com/Sathyanarayanaa-T/LLGSS/actions/workflows/ci.yml/badge.svg)](https://github.com/Sathyanarayanaa-T/LLGSS/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Sathyanarayanaa-T/LLGSS)](https://github.com/Sathyanarayanaa-T/LLGSS/releases/latest)
-[![Docs](https://github.com/Sathyanarayanaa-T/LLGSS/actions/workflows/docs.yml/badge.svg)](https://sathyanarayanaa-t.github.io/LLGSS/)
+[![CI](https://github.com/Sathyanarayanaa-T/GHostDMI/actions/workflows/ci.yml/badge.svg)](https://github.com/Sathyanarayanaa-T/GHostDMI/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Sathyanarayanaa-T/GHostDMI)](https://github.com/Sathyanarayanaa-T/GHostDMI/releases/latest)
+[![Docs](https://github.com/Sathyanarayanaa-T/GHostDMI/actions/workflows/docs.yml/badge.svg)](https://sathyanarayanaa-t.github.io/GHostDMI/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey.svg)](#quick-start)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)](CMakeLists.txt)
 
 A lean, self-hosted **C++20** daemon that captures desktop video (**1080p @ 60 FPS**) and system audio (**48 kHz stereo**) on Linux or Windows and streams over LAN to an **LG webOS TV browser** (or any modern desktop browser) via **WebRTC**. **View only for now** — remote controller, keyboard, and mouse input injection are deferred to v2. Observed glass-to-glass latency today is **~100–150 ms** (design goal: **under 40 ms**). Native binaries only — no Docker, no GStreamer, no monolithic `libwebrtc`, and no hard-linked proprietary GPU libraries (`libcuda` / `libnvidia-encode` / `libnvcuvid`).
 
-> **Note:** Renamed from **LLGSS** to **GHostDMI**. Prebuilt `v0.1.0` archives on GitHub Releases still use `llgss-0.1.0-*` filenames; future releases will publish `ghostdmi-<version>-*`. The repository URL stays `Sathyanarayanaa-T/LLGSS` until renamed on GitHub.
+> **Note:** Renamed from **LLGSS** to **GHostDMI**. Prebuilt `v0.1.0` archives on GitHub Releases still use `llgss-0.1.0-*` filenames; future releases will publish `ghostdmi-<version>-*`.
 
 ## Documentation
 
-Full guides and reference material are published on **[GitHub Pages](https://sathyanarayanaa-t.github.io/LLGSS/)**:
+Full guides and reference material are published on **[GitHub Pages](https://sathyanarayanaa-t.github.io/GHostDMI/)**:
 
 - **[How It Works](docs/how-it-works.md)** — Single-frame pipeline diagram showing copies, drop queues, and latency stages
 - **[Install](docs/install.md)** — Prebuilt releases, checksums, Flatpak, and building from source (Linux & Windows)
@@ -24,7 +24,7 @@ Full guides and reference material are published on **[GitHub Pages](https://sat
 
 ## Quick Start
 
-Download the latest release from **[GitHub Releases](https://github.com/Sathyanarayanaa-T/LLGSS/releases/latest)**. Launching `ghostdmi` (or `llgss` on `v0.1.0`) with no arguments opens the loopback **Host Control UI** at `http://127.0.0.1:18080/`.
+Download the latest release from **[GitHub Releases](https://github.com/Sathyanarayanaa-T/GHostDMI/releases/latest)**. Launching `ghostdmi` (or `llgss` on `v0.1.0`) with no arguments opens the loopback **Host Control UI** at `http://127.0.0.1:18080/`.
 
 ### Linux (AppImage)
 
@@ -32,8 +32,8 @@ Requires **`GLIBC_2.38+`** (built on Ubuntu 24.04; **Ubuntu 22.04 is not support
 
 ```bash
 mkdir -p ~/Applications && cd ~/Applications
-curl -fSLO https://github.com/Sathyanarayanaa-T/LLGSS/releases/download/v0.1.0/llgss-0.1.0-x86_64.AppImage
-curl -fSLO https://github.com/Sathyanarayanaa-T/LLGSS/releases/download/v0.1.0/SHA256SUMS.txt
+curl -fSLO https://github.com/Sathyanarayanaa-T/GHostDMI/releases/download/v0.1.0/llgss-0.1.0-x86_64.AppImage
+curl -fSLO https://github.com/Sathyanarayanaa-T/GHostDMI/releases/download/v0.1.0/SHA256SUMS.txt
 sha256sum -c --ignore-missing SHA256SUMS.txt
 chmod +x llgss-0.1.0-x86_64.AppImage
 ./llgss-0.1.0-x86_64.AppImage

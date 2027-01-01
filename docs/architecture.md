@@ -7,7 +7,7 @@
 - **Viewer authentication:** Generates a random per-run pairing token required on `/ws` and non-loopback `/metrics` (override with `--auth-token` or opt out with `--no-auth`).
 - **Browser defenses:** WebSocket `Origin == Host` validation blocks cross-site WebSocket hijacking (CSWSH); active-session takeover returns `409` unless `--allow-takeover` is enabled.
 - **Loopback Control UI:** Binds strictly to `127.0.0.1` with a strict CSP (`style-src 'self'`) and per-session CSRF token (`X-GHostDMI-Token`).
-- **Zero proprietary linkage:** [`cmake/CheckNoProprietaryLinkage.cmake`](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/cmake/CheckNoProprietaryLinkage.cmake) runs `readelf -d` in tests, CI, and packaging to guarantee `libcuda`, `libnvidia-encode`, and `libnvcuvid` are never hard-linked. Windows packaging similarly refuses `nvcuda.dll`, `nvEncodeAPI*.dll`, and `nvcuvid.dll`.
+- **Zero proprietary linkage:** [`cmake/CheckNoProprietaryLinkage.cmake`](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/cmake/CheckNoProprietaryLinkage.cmake) runs `readelf -d` in tests, CI, and packaging to guarantee `libcuda`, `libnvidia-encode`, and `libnvcuvid` are never hard-linked. Windows packaging similarly refuses `nvcuda.dll`, `nvEncodeAPI*.dll`, and `nvcuvid.dll`.
 
 ## Pipeline Layers
 
@@ -70,6 +70,6 @@ GHostDMI/
 
 The original engineering design documents live in `documentations/` as LaTeX sources and compiled PDFs:
 
-- High-Level Design: [HLD.pdf](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/HLD.pdf) ([source](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/HLD.tex))
-- Phased Execution Plan: [ghostdmi_phased_execution_plan.pdf](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/ghostdmi_phased_execution_plan.pdf) ([source](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/ghostdmi_phased_execution_plan.tex))
-- Testing & Verification Architecture: [ghostdmi_testing_verification_architecture.pdf](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/ghostdmi_testing_verification_architecture.pdf) ([source](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/ghostdmi_testing_verification_architecture.tex))
+- High-Level Design: [HLD.pdf](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/documentations/HLD.pdf) ([source](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/documentations/HLD.tex))
+- Phased Execution Plan: [ghostdmi_phased_execution_plan.pdf](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/documentations/ghostdmi_phased_execution_plan.pdf) ([source](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/documentations/ghostdmi_phased_execution_plan.tex))
+- Testing & Verification Architecture: [ghostdmi_testing_verification_architecture.pdf](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/documentations/ghostdmi_testing_verification_architecture.pdf) ([source](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/documentations/ghostdmi_testing_verification_architecture.tex))

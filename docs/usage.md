@@ -67,7 +67,7 @@ Inside the Control UI you can:
     ./build/linux-release/ghostdmi --synthetic --bind 127.0.0.1 --profile auto
     ```
 
-    See [`scripts/linux/ghostdmi.service.example`](https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/scripts/linux/ghostdmi.service.example) for an example systemd user unit.
+    See [`scripts/linux/ghostdmi.service.example`](https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/scripts/linux/ghostdmi.service.example) for an example systemd user unit.
 
 === "Windows"
 

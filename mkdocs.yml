@@ -1,8 +1,8 @@
 site_name: GHostDMI
 site_description: Possess your TV. Self-hosted C++20 WebRTC desktop streamer for LG webOS and browsers.
-site_url: https://sathyanarayanaa-t.github.io/LLGSS/
-repo_url: https://github.com/Sathyanarayanaa-T/LLGSS
-repo_name: Sathyanarayanaa-T/LLGSS
+site_url: https://sathyanarayanaa-t.github.io/GHostDMI/
+repo_url: https://github.com/Sathyanarayanaa-T/GHostDMI
+repo_name: Sathyanarayanaa-T/GHostDMI
 edit_uri: edit/master/docs/
 
 theme:
@@ -73,8 +73,8 @@ nav:
           - Security & Architecture: architecture.md
           - Testing & Packaging: testing.md
       - Project:
-          - Contributing: https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/CONTRIBUTING.md
-          - HLD (PDF): https://github.com/Sathyanarayanaa-T/LLGSS/blob/master/documentations/HLD.pdf
+          - Contributing: https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/CONTRIBUTING.md
+          - HLD (PDF): https://github.com/Sathyanarayanaa-T/GHostDMI/blob/master/documentations/HLD.pdf
   - How It Works: how-it-works.md
   - Install: install.md
   - CLI: usage.md

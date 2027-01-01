@@ -5,7 +5,7 @@
 ## Project Summary
 **GHostDMI (Possess your TV.)**: Self-hosted **C++20** daemon capturing 1080p60 video + 48 kHz stereo audio on Linux/Windows and streaming over LAN to an **LG webOS TV browser** via **WebRTC** (<40 ms glass-to-glass latency target, Game Mode).
 
-- **Remote:** `git@github.com:Sathyanarayanaa-T/LLGSS.git` (`origin`, branch `master`)
+- **Remote:** `git@github.com:Sathyanarayanaa-T/GHostDMI.git` (`origin`, branch `master`)
 - **Workspace:** repository root (run commands from the cloned `GHostDMI/` directory)
 - **Stage:** Phase 7 implemented on branch `phase-7-packaging-ci-release` (all local Linux gates passed; ready for review before pushing/running CI & clean-distro/Windows release smoke).
 

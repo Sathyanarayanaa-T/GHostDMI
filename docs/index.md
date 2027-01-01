@@ -110,4 +110,4 @@ chmod +x llgss-0.1.0-x86_64.AppImage
 </div>
 
 !!! info "About the `v0.1.0` rename"
-    The project was renamed from **LLGSS** to **GHostDMI**. Existing `v0.1.0` release files on GitHub still use the `llgss-0.1.0-*` filenames and the repository URL remains `Sathyanarayanaa-T/LLGSS` until the next tagged release and repository rename.
+    The project was renamed from **LLGSS** to **GHostDMI**. Existing `v0.1.0` release files on GitHub still use the `llgss-0.1.0-*` filenames; future releases will publish `ghostdmi-<version>-*`.
